@@ -1,55 +1,57 @@
 # Feima's Movements
 
-> **Rename Notice** — versions after 1.0.1 are renamed to **Feima's Movements**.
->
-> **改名通知** — 1.0.1 之后的版本更名为 **Feima's Movements**。
-
-[![Minecraft](https://img.shields.io/badge/Minecraft-1.20.1-62B47A.svg)](https://www.minecraft.net/)
-[![Forge](https://img.shields.io/badge/Forge-47.x-DB6D34.svg)](https://files.minecraftforge.net/net/minecraftforge/forge/)
-[![Java](https://img.shields.io/badge/Java-17-ED8B00.svg)](https://adoptium.net/)
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](#license)
-
-**Slide, dive, prone, peek — FPS-style movement for Minecraft.**
-
-**滑铲、飞扑、趴下、探头 —— 在 Minecraft 里体验 FPS 式移动。**
+<p align="center">
+  <a href="https://www.minecraft.net/"><img src="https://img.shields.io/badge/Minecraft-1.20--1.20.1-62B47A.svg" alt="Minecraft"></a>
+  <a href="https://files.minecraftforge.net/"><img src="https://img.shields.io/badge/Forge-46.x-orange.svg" alt="Forge"></a>
+  <a href="https://github.com/Flydefeima/fmmod/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License"></a>
+  <br>
+  <a href="https://www.curseforge.com/minecraft/mc-mods/btpmod"><img src="https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/available/curseforge_vector.svg" alt="Curseforge"></a>
+</p>
 
 ---
 
-## Features · 特性
+## Overview / 概述
 
-### Slide · 滑铲
-Press **`C`** to slide. Momentum follows your look with a limited turn angle; speed decays over time and ends below the end speed. Sprinting is blocked while sliding.
+**Feima's Movements** is a tactical movement addon for Minecraft, focused on FPS-style sliding.
 
-按 **`C`** 触发。动量跟随视角但受最大偏转角限制，速度随时间衰减至末速度以下结束。滑铲期间禁止疾跑。
-
-### Slide-Jump · 滑铲跳
-Press **`Space`** while sliding to launch forward. Power scales with your stamina tier.
-
-滑铲中按 **`Space`** 向前飞跃，力度随耐力档位缩放。
-
-### Stamina · 三档耐力
-Speed has three tiers based on remaining stamina (`>=60%` / `30%–60%` / `<30%`). Slide, dive and peek consume stamina; regen starts after a short delay.
-
-依据剩余耐力比例分三档（`>=60%` / `30%–60%` / `<30%`）。滑铲、飞扑、探头消耗耐力，停止后延迟回复。
-
-### Prone & Dive · 趴下与飞扑
-Press **`Z`** to toggle prone, or to dive forward while sprinting. Prone uses vanilla swimming pose; dive gives a burst of forward momentum and converts to prone on landing.
-
-按 **`Z`** 切换趴下，或在疾跑中向前飞扑。趴下使用原版游泳姿态，飞扑给出一段前冲动量并在落地后自动转入趴下。
-
-### Peek · 探头
-Hold **`Q`** / **`E`** to peek left / right. Body leans around a foot-anchored pivot; the head is truly exposed to projectiles and explosions. When both keys are held, the most recently pressed direction wins (configurable).
-
-按住 **`Q`** / **`E`** 向左 / 右探头。身体绕脚底侧倾，头部真实暴露在弹道与爆炸范围内。同时按住两键时以最近按下的方向为准（可配置）。
-
-### Multiplayer · 多人同步
-Client prediction with server authority — smooth input, other players see your movement correctly.
-
-客户端预测 + 服务端权威，手感顺滑且其他玩家能看到你的动作。
+**Feima's Movements** 是一款面向 Minecraft 的战术移动模组，专注于 FPS 风格的滑铲。
 
 ---
 
-## Controls · 按键
+## Features / 特性
+
+### Slide / 滑铲
+- Momentum follows your look direction, limited by a maximum turn angle; speed decays over time and ends when it falls below the end speed.
+- 动量跟随视角，但受最大偏转角限制；速度随时间衰减，低于末速度时结束。
+### Slide-Jump / 滑铲跳
+- Power scales with your current stamina tier.
+- 力度随当前耐力档位缩放。
+### Stamina / 三档耐力系统
+- Speed is divided into three tiers based on remaining stamina (`≥60%` / `30%–60%` / `<30%`), affecting slide speed and more.
+- Slide, dive and peek consume stamina.
+- Regeneration starts after a short delay once actions stop, and runs independently of the slide state.
+- Stamina-driven hunger: any action that consumes stamina also drains hunger proportionally (configurable).
+- 根据剩余耐力比例分为三档：`≥60%` / `30%–60%` / `<30%`，影响滑铲速度等。
+- 滑铲、飞扑、探头会消耗耐力。
+- 停止动作后延迟开始回复，回复独立于滑铲状态。
+- 耐力驱动的饥饿系统 —— 任何消耗耐力的动作会按比例额外消耗饥饿值（可配置）。
+### Prone & Dive / 趴下与飞扑
+- Dive provides a burst of forward momentum and can automatically convert to prone on landing.
+- 飞扑提供一段前冲动量，落地后可自动转入趴下。
+### Peek / 探头
+- The body leans around a foot-anchored pivot.
+- When both keys are held, the most recently pressed direction wins (configurable).
+- Left/right switching automatically calculates transition time based on travel distance for a smoother continuous feel.
+- 身体绕脚底锚点侧倾。
+- 同时按住两键时，以最近按下的方向为准（可配置）。
+- 左右快速切换时自动根据横移距离计算过渡时间，动作更连贯。
+### In-game config screen / 游戏内配置界面
+- Compatible with [Cloth Config](https://github.com/shedaniel/cloth-config); shows a notice page if not installed.
+- 对 [Cloth Config](https://github.com/shedaniel/cloth-config) 兼容；未安装时会显示提示页。
+
+---
+
+## Controls / 按键
 
 | Key | Action |
 |:---:|:---|
@@ -59,23 +61,33 @@ Client prediction with server authority — smooth input, other players see your
 | `E` | Peek Right / 探头（右） |
 | `Space` | Slide-Jump (while sliding) / 滑铲跳 |
 
-All keys are rebindable in **Options → Controls**. 全部可在 **选项 → 控制** 中改键。
+> All keys and parameters are adjustable via the config file or the in-game config screen. Changes take effect immediately after saving.
+>
+> 所有按键和参数均可通过配置文件或游戏内配置界面调整，保存后立即生效。
 
 ---
 
-## Requirements · 需求
+## Config / 配置
 
-- Minecraft **1.20.1**
-- Forge **47.x**
+All values can be adjusted in the following places:  
+所有数值均可在以下位置调整：
+
+1. **In-game menu**
+   Mods list → Feima's Movements → Config  
+   **游戏内菜单**
+   模组列表 → Feima's Movements → Config
+2. **Config file**  
+   `config/feimamovemod-common.toml`  
+   **配置文件**  
+   `config/feimamovemod-common.toml`
+
+---
+
+## Requirements / 需求
+
+- Minecraft **1.20** / **1.20.1**
+- Forge **46.x**
 - Java **17**
-
----
-
-## Config · 配置
-
-All values adjustable in `config/feimamovemod-common.toml`.
-
-所有数值均可在 `config/feimamovemod-common.toml` 调整。
 
 ---
 

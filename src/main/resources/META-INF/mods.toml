@@ -1,26 +1,37 @@
 modLoader="javafml"
-loaderVersion="[47,)"
+loaderVersion="[46,)"
 license="MIT"
 
 [[mods]]
-modId="feimamovemod"
+modId="feimasmovements"
 version="${file.jarVersion}"
-displayName="Feima's Move Mod"
+displayName="Feima's Movements"
+logoFile="logo.png"
 authors="Feima"
 description='''
 A tactical Minecraft movement mod.
 '''
 
-[[dependencies.feimamovemod]]
+[[dependencies.feimasmovements]]
 modId="forge"
 mandatory=true
-versionRange="[47,)"
+versionRange="[46,)"
 ordering="NONE"
 side="BOTH"
 
-[[dependencies.feimamovemod]]
+[[dependencies.feimasmovements]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20,1.20.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.feimasmovements]]
 modId="tacz"
 mandatory=false
 versionRange="[1.1.0,)"
 ordering="NONE"
 side="BOTH"
+
+[modproperties.feimasmovements]
+catalogueImageIcon = "icon.png"

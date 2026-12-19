@@ -1,0 +1,65 @@
+# Added
+- Added stamina-driven hunger: any action consuming stamina also drains hunger proportionally.
+- Added a multiplier config for camera lateral shift, making the peek effect more noticeable and immersive.
+- Added support for vanilla projectiles (arrows, tridents, snowballs, etc.) to accurately spawn from the peeked eye position.
+- Added a toggle for the third-person camera flip while peeking.
+- Added an in-game configuration menu (Cloth config api) so settings can be adjusted without editing files.
+- 新增耐力驱动的饥饿系统：任何消耗耐力的动作都会按比例消耗饥饿。
+- 新增相机横移倍数配置，让探头侧身时的视觉反馈更加明显。
+- 新增探头时原版弓箭、三叉戟、雪球等投射物准确从探头位置发射的支持。
+- 新增探头第三人称相机翻转开关。
+- 新增游戏内配置菜单（Cloth config api），无需改文件即可调整设置。
+
+# Fixed
+- Fixed occasional limb position offset during slide when PlayerAnimator is installed.
+- Fixed potential pose stack imbalance during peek rendering.
+- Fixed local dive state not being restored when triggered by server or other mods.
+- Fixed newly visible players not seeing others who are already peeking, prone, diving or sliding.
+- Fixed TaCZ compatibility breaking after the TaCZ 1.2.0 update.
+- Fixed the sluggishness and visual pause when rapidly switching between left and right peeks.
+- Fixed the peek model entering walls while peeking.
+- Fixed hunger bar jitter during movement actions.
+- Fixed unclear connection errors when client and server versions differ.
+- Fixed minor bugs.
+- 修复安装 PlayerAnimator 时滑铲四肢偶尔位移错位的问题。
+- 修复探头渲染时姿态栈可能不平衡的问题。
+- 修复由服务端或其他模组触发飞扑时本地状态未恢复的问题。
+- 修复新进入视距的玩家看不到已在探头、趴下、飞扑、滑铲的玩家。
+- 修复 TaCZ 1.2.0 更新后兼容失效的问题。
+- 修复左右探头快速切换时动作拖沓或出现视觉停顿的问题。
+- 修复探头时人物模型会卡进墙里的问题。
+- 修复动作期间饥饿条抖动的问题。
+- 修复客户端与服务端版本不一致时连接报错不明确的问题。
+- 修复了一些细节问题。
+
+# Changes
+- Renamed mod to Feima's Movements.
+- Expanded compatibility to Minecraft 1.20 and 1.20.1.
+- Refactored action exclusivity logic for more reliable behavior when multiple actions trigger at once.
+- Changed TaCZ compatibility to a lighter approach that survives TaCZ minor updates.
+- Changed client-side body rotation lock to client-only, removing unnecessary server-side writes.
+- Changed stamina regeneration to run independently of slide state.
+- Changed mod version mismatch no longer blocks joining a server.
+- Unified the lateral shift configurations for the model, hitbox, and camera into a single parameter for easier tuning.
+- Prevented other poses (such as swimming) from overriding the player during slide, dive, prone, or peek.
+- Improved the left/right peek switching logic with automatic time calculation based on travel distance for a smoother continuous feel.
+- Removed redundant hitbox configurations and unused camera/switch settings for a cleaner config menu.
+- This mod now intercepts TaCZ's crawl keybind.
+- Peek now requires enough space next to the player; otherwise peeking is refused or stopped.
+- Slide and dive state broadcasts are now consistent.
+- Stamina consumption now affects hunger only on the server side.
+- 模组更名为 Feima's Movements。
+- 扩展兼容范围至 Minecraft 1.20 与 1.20.1。
+- 重构动作互斥逻辑，提升多动作同时触发时的稳定性。
+- TaCZ 兼容改为更轻量的方案，能承受 TaCZ 小版本更新。
+- 客户端身体朝向锁定改为仅客户端执行，移除无意义的服务端写入。
+- 耐力恢复改为独立于滑铲状态运行。
+- 模组版本号不一致不再阻止加入服务器。
+- 统一了模型、碰撞箱和相机的横移配置，现在只需调整一个总参数即可同步所有视觉效果。
+- 动作进行中（滑铲、飞扑、趴下、探头）禁止被其他姿态（如游泳）覆盖，减少姿态干扰。
+- 优化了左右探头切换的逻辑，切换时间会根据实际横移距离自动计算并连贯过渡。
+- 删除了冗余的探头碰撞箱配置以及部分未使用的相机和切换时间配置项，使配置界面更简洁。
+- 现在本模组拦截 TaCZ 的爬行按键。
+- 探头现在需要旁边有足够空间，否则拒绝或停止探头。
+- 滑铲与飞扑的状态同步方式现已统一。
+- 耐力消耗对饥饿的影响现只在服务端结算。

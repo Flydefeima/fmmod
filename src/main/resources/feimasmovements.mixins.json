@@ -1,0 +1,32 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.feima.movements.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "feimasmovements.refmap.json",
+  "mixins": [
+    "EyeHeightMixin",
+    "PlayerHitboxMixin",
+    "PlayerPoseMixin",
+    "PlayerSlideMixin",
+    "PlayerSprintParticleInvoker",
+    "SlideSprintBlockMixin",
+    "SlideTravelMixin",
+    "PeekEyeMixin",
+    "PeekProjectileMixin",
+    "PeekExplosionMixin",
+    "EntitySetPoseMixin"
+  ],
+  "client": [
+    "PeekBodyRotMixin",
+    "PeekFullBodyMixin",
+    "PeekCameraMixin",
+    "PeekHitboxRenderMixin",
+    "ProneArmPoseMixin",
+    "SlideFullBodyMixin",
+    "SlidePartPoseMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

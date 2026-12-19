@@ -4,21 +4,21 @@ plugins {
 }
 
 ext {
-    minecraft_version = '1.20.1'
-    forge_version     = '47.3.0'
+    minecraft_version = '1.20'
+    forge_version     = '46.0.14'
 }
 
 group            = 'com.feima.movemod'
-version          = '1.0.1'
+version          = '2.0.0'
 
 base {
-    archivesName = 'feimamovemod-forge-1.20.1'
+    archivesName = 'FeimasMovements-forge-1.20(.1)'
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 minecraft {
-    mappings channel: 'official', version: '1.20.1'
+    mappings channel: 'official', version: '1.20'
 
     runs {
         client {
@@ -26,41 +26,70 @@ minecraft {
             property 'forge.logging.mojang_level', 'info'
             property 'mixin.env.remapRefMap', 'true'
             property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
-            mods { feimamovemod { source sourceSets.main } }
+            mods { feimasmovements { source sourceSets.main } }
         }
         server {
             workingDirectory project.file('run/server')
             property 'forge.logging.mojang_level', 'info'
-            mods { feimamovemod { source sourceSets.main } }
+            mods { feimasmovements { source sourceSets.main } }
         }
         data {
             workingDirectory project.file('run')
             property 'forge.logging.mojang_level', 'info'
-            args '--mod', 'feimamovemod', '--all',
+            args '--mod', 'feimasmovements', '--all',
                  '--output', file('src/generated/resources/'),
                  '--existing', file('src/main/resources/')
-            mods { feimamovemod { source sourceSets.main } }
+            mods { feimasmovements { source sourceSets.main } }
         }
     }
 }
 
 mixin {
-    add sourceSets.main, 'feimamovemod.refmap.json'
-    config 'feimamovemod.mixins.json'
-    config 'feimamovemod.tacz.mixins.json'
+    add sourceSets.main, 'feimasmovements.refmap.json'
+    config 'feimasmovements.mixins.json'
+    config 'feimasmovements.tacz.mixins.json'
 }
 
 repositories {
     mavenCentral()
-    // 用 rootProject.file 锚定路径，避免从其它工作目录调用时解析错。
-    maven { url = rootProject.file('libs').toURI() }
+
+    // Shedaniel 官方 maven —— Cloth Config 的权威来源，比 Modrinth 更省心
+    maven { url "https://maven.shedaniel.me/" }
+
+    // Modrinth 备用（如果某个依赖只在 Modrinth 上发布时使用）
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = "Modrinth"
+                url = "https://api.modrinth.com/maven"
+            }
+        }
+        // forRepositories(fg.repository) // ForgeGradle 6 已移除 fg.repository
+        filter {
+            includeGroup "maven.modrinth"
+        }
+    }
+
+    // 本地 libs 目录（TaCZ jar 放这里）
+    flatDir { dirs 'libs' }
 }
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
-    compileOnly fg.deobf('tacz:tacz:1.1.8-hotfix')
-    runtimeOnly fg.deobf('tacz:tacz:1.1.8-hotfix')
+    // TaCZ 编译期依赖（本地 jar，便于精确控制版本）
+    def taczJar = file('libs/tacz-forge-1.20.1-1.1.8.jar')
+    if (taczJar.exists()) {
+        implementation fg.deobf(files(taczJar))
+    } else {
+        logger.warn("TaCZ jar not found at ${taczJar}; TaCZ compat will not be available at compile time")
+    }
+
+    // Cloth Config 可选依赖（编译期可见，运行时不打包）
+    compileOnly "me.shedaniel.cloth:cloth-config-forge:11.1.136"
+
+    // 备用：用 Modrinth 拉 Cloth Config（和上面二选一，不要同时加）
+    // compileOnly "maven.modrinth:9s6osm5g:t8TXrZvZ"
 
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 }
@@ -72,7 +101,7 @@ tasks.withType(JavaCompile).configureEach {
 jar {
     manifest {
         attributes([
-                "Specification-Title"     : "feimamovemod",
+                "Specification-Title"     : "feimasmovements",
                 "Specification-Vendor"    : "Feima",
                 "Specification-Version"   : "1",
                 "Implementation-Title"    : project.name,
