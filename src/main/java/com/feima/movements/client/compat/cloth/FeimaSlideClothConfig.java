@@ -14,6 +14,14 @@ public class FeimaSlideClothConfig {
 
         // ---- 基础 ----
         slide.addEntry(entryBuilder.startBooleanToggle(
+                        label("slide.holdEnabled"),
+                        MoveConfig.INSTANCE.slideHoldEnabled.get())
+                .setDefaultValue(false)
+                .setTooltip(desc("slide.holdEnabled"))
+                .setSaveConsumer(MoveConfig.INSTANCE.slideHoldEnabled::set)
+                .build());
+
+        slide.addEntry(entryBuilder.startBooleanToggle(
                         label("slide.requireSprint"),
                         MoveConfig.INSTANCE.requireSprint.get())
                 .setDefaultValue(false)

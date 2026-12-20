@@ -19,6 +19,15 @@ public final class ClientInputHandler {
 
     private ClientInputHandler() {}
 
+    /** 长按滑铲需连续按住的输入 tick 数，避免短促点按启动滑铲或扣耐力。 */
+    private static final int SLIDE_HOLD_START_TICKS = 3;
+    private static int slideHoldTicks = 0;
+    private static boolean slideHoldStarted = false;
+
+    /** 长按模式按键的上一 tick 状态，用于检测按下 / 松开边沿。 */
+    private static boolean slideHoldPrev = false;
+    private static boolean proneHoldPrev = false;
+
     /** 上一 tick 的左右探头按键状态，用于检测按下边沿。 */
     private static boolean peekLeftPrev  = false;
     private static boolean peekRightPrev = false;
@@ -34,34 +43,105 @@ public final class ClientInputHandler {
         LocalPlayer player = mc.player;
 
         // ---- 滑铲键（C）----
-        while (KeyBindings.SLIDE.consumeClick()) {
-            if (player != null && SlideAction.INSTANCE.tryStartClient(player)) {
-                NetworkHandler.sendSlide();
+        // 长按模式只处理按下 / 松开边沿；配置关闭时保留原有点按逻辑。
+        boolean slideHoldMode = MoveConfig.INSTANCE.slideHoldEnabled.get()
+                || slideHoldPrev || slideHoldTicks > 0 || slideHoldStarted;
+        if (slideHoldMode) {
+            while (KeyBindings.SLIDE.consumeClick()) {
+                // 长按模式不使用点击队列；短按不能启动滑铲。
+            }
+
+            boolean down = player != null && KeyBindings.SLIDE.isDown();
+            if (player != null && down) {
+                if (!slideHoldPrev) {
+                    slideHoldTicks = 0;
+                    slideHoldStarted = false;
+                }
+
+                // 在达到长按门槛前，不创建 SlideAction 状态、不发送网络请求，
+                // 因此极短点按不会移动、触发启动费用或持续耐力费用。
+                if (!slideHoldStarted) {
+                    slideHoldTicks++;
+                    if (slideHoldTicks >= SLIDE_HOLD_START_TICKS
+                            && SlideAction.INSTANCE.tryStartHeldClient(player)) {
+                        NetworkHandler.sendSlideHold(true);
+                        slideHoldStarted = true;
+                    }
+                }
+            } else {
+                if (player != null && slideHoldStarted) {
+                    SlideAction.INSTANCE.stopHeld(player);
+                    NetworkHandler.sendSlideHold(false);
+                }
+                slideHoldTicks = 0;
+                slideHoldStarted = false;
+            }
+
+            slideHoldPrev = down;
+        } else {
+            while (KeyBindings.SLIDE.consumeClick()) {
+                if (player != null && SlideAction.INSTANCE.tryStartClient(player)) {
+                    NetworkHandler.sendSlide();
+                }
             }
         }
 
         // ---- 趴下 / 飞扑键（Z，上下文切换）----
-        while (KeyBindings.PRONE.consumeClick()) {
-            if (player == null) break;
-
-            if (ProneAction.INSTANCE.isProne(player)) {
-                ProneAction.INSTANCE.stopClient(player);
-                NetworkHandler.sendProneSet(false);
-                continue;
+        // 长按时：按下进入趴下 / 发起飞扑，松开恢复站立。
+        // 飞扑仍使用原有 DiveAction；额外同步 hold intent，控制落地转趴下。
+        boolean proneHoldMode = MoveConfig.INSTANCE.proneHoldEnabled.get() || proneHoldPrev;
+        if (proneHoldMode) {
+            while (KeyBindings.PRONE.consumeClick()) {
+                // 长按模式不使用点击队列。
             }
 
-            if (DiveAction.INSTANCE.isDiving(player)) {
-                continue;
-            }
+            boolean down = player != null && KeyBindings.PRONE.isDown();
+            if (player != null && down && !proneHoldPrev) {
+                ProneAction.INSTANCE.setHoldIntent(player, true);
+                NetworkHandler.sendProneHold(true);
 
-            if (DiveAction.INSTANCE.canDive(player)
-                    && DiveAction.INSTANCE.tryStartClient(player)) {
-                NetworkHandler.sendDive();
-                continue;
+                // 已经趴下 / 正在飞扑时只维持按住意图，不重复启动动作。
+                if (!ProneAction.INSTANCE.isProne(player)
+                        && !DiveAction.INSTANCE.isDiving(player)) {
+                    if (DiveAction.INSTANCE.canDive(player)
+                            && DiveAction.INSTANCE.tryStartClient(player)) {
+                        NetworkHandler.sendDive();
+                    } else if (ProneAction.INSTANCE.tryStartClient(player)) {
+                        NetworkHandler.sendProneSet(true);
+                    }
+                }
+            } else if (player != null && !down && proneHoldPrev) {
+                ProneAction.INSTANCE.setHoldIntent(player, false);
+                if (ProneAction.INSTANCE.isProne(player)) {
+                    ProneAction.INSTANCE.stopClient(player);
+                }
+                NetworkHandler.sendProneHold(false);
             }
+            proneHoldPrev = down;
+        } else {
+            // ---- 原有点按趴下 / 飞扑逻辑（保持不变）----
+            while (KeyBindings.PRONE.consumeClick()) {
+                if (player == null) break;
 
-            if (ProneAction.INSTANCE.tryStartClient(player)) {
-                NetworkHandler.sendProneSet(true);
+                if (ProneAction.INSTANCE.isProne(player)) {
+                    ProneAction.INSTANCE.stopClient(player);
+                    NetworkHandler.sendProneSet(false);
+                    continue;
+                }
+
+                if (DiveAction.INSTANCE.isDiving(player)) {
+                    continue;
+                }
+
+                if (DiveAction.INSTANCE.canDive(player)
+                        && DiveAction.INSTANCE.tryStartClient(player)) {
+                    NetworkHandler.sendDive();
+                    continue;
+                }
+
+                if (ProneAction.INSTANCE.tryStartClient(player)) {
+                    NetworkHandler.sendProneSet(true);
+                }
             }
         }
 

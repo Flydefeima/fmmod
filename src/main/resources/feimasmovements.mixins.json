@@ -20,6 +20,7 @@
   "client": [
     "PeekBodyRotMixin",
     "PeekFullBodyMixin",
+    "PeekUpperBodyRenderMixin",
     "PeekCameraMixin",
     "PeekHitboxRenderMixin",
     "ProneArmPoseMixin",

@@ -44,6 +44,7 @@ public final class MoveConfig {
 
     public final ForgeConfigSpec.DoubleValue  staminaPeekCostPerTick;
 
+    public final ForgeConfigSpec.BooleanValue slideHoldEnabled;
     public final ForgeConfigSpec.BooleanValue requireSprint;
     public final ForgeConfigSpec.BooleanValue slideParticle;
 
@@ -63,6 +64,7 @@ public final class MoveConfig {
     public final ForgeConfigSpec.DoubleValue  slideJumpUp;
     public final ForgeConfigSpec.BooleanValue slideJumpFollowLook;
 
+    public final ForgeConfigSpec.BooleanValue proneHoldEnabled;
     public final ForgeConfigSpec.BooleanValue diveEnabled;
     public final ForgeConfigSpec.BooleanValue diveRequireSprint;
     public final ForgeConfigSpec.DoubleValue  diveHorizontalSpeed;
@@ -78,6 +80,9 @@ public final class MoveConfig {
     public final ForgeConfigSpec.BooleanValue peekThirdPersonCameraRoll;
     public final ForgeConfigSpec.DoubleValue peekAngleFirstPerson;
     public final ForgeConfigSpec.DoubleValue peekTransitionSeconds;
+
+    // 新增：上下半身分离探头（默认 false，保持原版整体探头）
+    public final ForgeConfigSpec.BooleanValue peekSplitBody;
 
     // ============================================================
     // 构造
@@ -218,6 +223,11 @@ public final class MoveConfig {
         // ---------------- slide ----------------
         b.comment("Slide").push("slide");
 
+        slideHoldEnabled = b
+                .comment("If true, hold the slide key while sprinting to slide; releasing the key ends the slide.")
+                .translation("feimasmovements.configuration.slide.holdEnabled")
+                .define("holdEnabled", false);
+
         requireSprint = b
                 .comment("If true, sprinting is required to start a slide.")
                 .translation("feimasmovements.configuration.slide.requireSprint")
@@ -305,6 +315,13 @@ public final class MoveConfig {
         // ---------------- prone / dive ----------------
         b.comment("Prone and Dive").push("prone");
 
+        proneHoldEnabled = b
+                .comment("If true, hold the prone key to stay prone; releasing it stands up.",
+                         "A sprinting press still starts a dive. If dive converts to prone on landing,",
+                         "the key must still be held for the prone state to remain active.")
+                .translation("feimasmovements.configuration.prone.holdEnabled")
+                .define("holdEnabled", false);
+
         b.comment("Dive").push("dive");
 
         diveEnabled = b
@@ -388,6 +405,12 @@ public final class MoveConfig {
                          "0 = instant snap.")
                 .translation("feimasmovements.configuration.peek.transitionSeconds")
                 .defineInRange("transitionSeconds", 0.32D, 0.0D, 2.0D);
+
+        peekSplitBody = b
+                .comment("If true, peeking uses split upper/lower body pose (upper body tilts, legs stay upright/support) and split hitboxes.",
+                         "If false, keeps the original whole-body tilt.")
+                .translation("feimasmovements.configuration.peek.splitBody")
+                .define("splitBody", false);
 
         b.pop(); // peek
     }

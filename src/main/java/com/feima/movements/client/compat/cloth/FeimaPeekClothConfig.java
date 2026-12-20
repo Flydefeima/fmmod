@@ -12,6 +12,15 @@ public class FeimaPeekClothConfig {
         ConfigCategory peek = root.getOrCreateCategory(
                 Component.translatable("config.feimasmovements.category.peek"));
 
+        // 1. 上下半身分离探头置顶
+        peek.addEntry(entryBuilder.startBooleanToggle(
+                        label("peek.splitBody"),
+                        MoveConfig.INSTANCE.peekSplitBody.get())
+                .setDefaultValue(false)
+                .setTooltip(desc("peek.splitBody"))
+                .setSaveConsumer(MoveConfig.INSTANCE.peekSplitBody::set)
+                .build());
+
         peek.addEntry(entryBuilder.startBooleanToggle(
                         label("peek.lastPressWins"),
                         MoveConfig.INSTANCE.peekLastPressWins.get())
@@ -38,6 +47,16 @@ public class FeimaPeekClothConfig {
                 .setSaveConsumer(MoveConfig.INSTANCE.peekFirstPersonCameraMultiplier::set)
                 .build());
 
+        // 2. 第一人称旋转角度放到第三人称旋转角度上面
+        peek.addEntry(entryBuilder.startDoubleField(
+                        label("peek.angleFirstPerson"),
+                        MoveConfig.INSTANCE.peekAngleFirstPerson.get())
+                .setMin(0.0).setMax(90.0)
+                .setDefaultValue(15.0)
+                .setTooltip(desc("peek.angleFirstPerson"))
+                .setSaveConsumer(MoveConfig.INSTANCE.peekAngleFirstPerson::set)
+                .build());
+
         peek.addEntry(entryBuilder.startDoubleField(
                         label("peek.angleThirdPerson"),
                         MoveConfig.INSTANCE.peekAngleThirdPerson.get())
@@ -53,15 +72,6 @@ public class FeimaPeekClothConfig {
                 .setDefaultValue(false)
                 .setTooltip(desc("peek.thirdPersonCameraRoll"))
                 .setSaveConsumer(MoveConfig.INSTANCE.peekThirdPersonCameraRoll::set)
-                .build());
-
-        peek.addEntry(entryBuilder.startDoubleField(
-                        label("peek.angleFirstPerson"),
-                        MoveConfig.INSTANCE.peekAngleFirstPerson.get())
-                .setMin(0.0).setMax(90.0)
-                .setDefaultValue(15.0)
-                .setTooltip(desc("peek.angleFirstPerson"))
-                .setSaveConsumer(MoveConfig.INSTANCE.peekAngleFirstPerson::set)
                 .build());
 
         peek.addEntry(entryBuilder.startDoubleField(

@@ -26,8 +26,9 @@ public final class NetworkHandler {
      *   - 7 → 8：移除空中飞扑，DiveStatePacket 删除 fromAir 字段
      *   - 8 → 9：DiveStatePacket / PeekStatePacket 增加 stamina 字段
      *   - 9 → 10：新增 StartTracking 补发（协议格式不变，但语义扩展）
+     *   - 10 → 11：新增长按滑铲 / 长按趴下输入包
      */
-    private static final String PROTOCOL = "10";
+    private static final String PROTOCOL = "11";
 
     private static final AtomicLong SLIDE_BROADCAST_SEQ = new AtomicLong();
 
@@ -42,12 +43,16 @@ public final class NetworkHandler {
         int id = 0;
         CHANNEL.registerMessage(id++, SlidePacket.class,
                 SlidePacket::encode, SlidePacket::decode, SlidePacket::handle);
+        CHANNEL.registerMessage(id++, SlideHoldPacket.class,
+                SlideHoldPacket::encode, SlideHoldPacket::decode, SlideHoldPacket::handle);
         CHANNEL.registerMessage(id++, SlideStatePacket.class,
                 SlideStatePacket::encode, SlideStatePacket::decode, SlideStatePacket::handle);
         CHANNEL.registerMessage(id++, SlideJumpPacket.class,
                 SlideJumpPacket::encode, SlideJumpPacket::decode, SlideJumpPacket::handle);
         CHANNEL.registerMessage(id++, ProneSetPacket.class,
                 ProneSetPacket::encode, ProneSetPacket::decode, ProneSetPacket::handle);
+        CHANNEL.registerMessage(id++, ProneHoldPacket.class,
+                ProneHoldPacket::encode, ProneHoldPacket::decode, ProneHoldPacket::handle);
         CHANNEL.registerMessage(id++, ProneStatePacket.class,
                 ProneStatePacket::encode, ProneStatePacket::decode, ProneStatePacket::handle);
         CHANNEL.registerMessage(id++, PeekSetPacket.class,
@@ -67,12 +72,20 @@ public final class NetworkHandler {
         CHANNEL.sendToServer(new SlidePacket());
     }
 
+    public static void sendSlideHold(boolean held) {
+        CHANNEL.sendToServer(new SlideHoldPacket(held));
+    }
+
     public static void sendSlideJump() {
         CHANNEL.sendToServer(new SlideJumpPacket());
     }
 
     public static void sendProneSet(boolean prone) {
         CHANNEL.sendToServer(new ProneSetPacket(prone));
+    }
+
+    public static void sendProneHold(boolean held) {
+        CHANNEL.sendToServer(new ProneHoldPacket(held));
     }
 
     public static void sendPeekSet(PeekAction.Dir dir) {

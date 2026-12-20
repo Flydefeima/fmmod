@@ -81,18 +81,46 @@ public final class SlideAction {
     // ============================================================
     public boolean tryStart(Player player) {
         if (player.level().isClientSide) return false;
-        if (serverStates.containsKey(player.getUUID())) return false;
-        if (!canStart(player)) return false;
-        commitStart(player);
-        return true;
+        return tryStartInternal(player, false);
     }
 
     public boolean tryStartClient(Player player) {
         if (!player.level().isClientSide) return false;
-        if (clientStates.containsKey(player.getUUID())) return false;
+        return tryStartInternal(player, false);
+    }
+
+    /** 长按模式：必须处于疾跑状态，释放按键时会结束本次滑铲。 */
+    public boolean tryStartHeld(Player player) {
+        if (player.level().isClientSide) return false;
+        if (!MoveConfig.INSTANCE.slideHoldEnabled.get()) return false;
+        // requireSprint 统一由 canStart() 判断；关闭该配置时允许非疾跑长按滑铲。
+        return tryStartInternal(player, true);
+    }
+
+    /** 客户端预测长按滑铲。 */
+    public boolean tryStartHeldClient(Player player) {
+        if (!player.level().isClientSide) return false;
+        if (!MoveConfig.INSTANCE.slideHoldEnabled.get()) return false;
+        // requireSprint 统一由 canStart() 判断；关闭该配置时允许非疾跑长按滑铲。
+        return tryStartInternal(player, true);
+    }
+
+    private boolean tryStartInternal(Player player, boolean stopOnRelease) {
+        if (states(player).containsKey(player.getUUID())) return false;
         if (!canStart(player)) return false;
-        commitStart(player);
+        commitStart(player, stopOnRelease);
         return true;
+    }
+
+    /**
+     * 仅结束由长按输入启动的滑铲，不影响原有点按滑铲。
+     * 服务端与本地客户端都通过此入口处理松开事件。
+     */
+    public void stopHeld(Player player) {
+        State state = states(player).get(player.getUUID());
+        if (state != null && state.stopOnRelease) {
+            stop(player);
+        }
     }
 
     private boolean canStart(Player player) {
@@ -144,7 +172,7 @@ public final class SlideAction {
         return player.level().noCollision(player, box);
     }
 
-    private void commitStart(Player player) {
+    private void commitStart(Player player, boolean stopOnRelease) {
         float yaw = player.getYRot();
         boolean wasSprinting = player.isSprinting();
         player.setSprinting(false);
@@ -156,10 +184,13 @@ public final class SlideAction {
         } else {
             speed = StaminaTracker.INSTANCE.speedFor(player);
         }
+        // 长按输入在客户端完成按住时长判定后才会调用 tryStartHeld；
+        // 因此进入这里就代表滑铲已正式启动，启动费用与普通滑铲一致。
+        // 短促点按不会创建 State，也不会到达这里。
         StaminaTracker.INSTANCE.consumeUpTo(
                 player, MoveConfig.INSTANCE.staminaSlideCostOnStart.get());
 
-        State state = new State(yaw, speed, wasSprinting);
+        State state = new State(yaw, speed, wasSprinting, stopOnRelease);
         states(player).put(player.getUUID(), state);
         // 启动时清掉结束宽限期，避免旧 grace 干扰
         poseGrace(player).remove(player.getUUID());
@@ -504,18 +535,24 @@ public final class SlideAction {
         final float initialYaw;
         final Vec3 initialDirection;
         final boolean wasSprinting;
+        final boolean stopOnRelease;
         Vec3 direction;
         float currentYaw;
         double speed;
         int ticks;
 
         State(float yaw, double speed, boolean wasSprinting) {
+            this(yaw, speed, wasSprinting, false);
+        }
+
+        State(float yaw, double speed, boolean wasSprinting, boolean stopOnRelease) {
             this.initialYaw = yaw;
             this.initialDirection = yawToHorizontal(yaw);
             this.direction = this.initialDirection;
             this.currentYaw = yaw;
             this.speed = speed;
             this.wasSprinting = wasSprinting;
+            this.stopOnRelease = stopOnRelease;
         }
     }
 }

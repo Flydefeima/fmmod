@@ -39,10 +39,8 @@
 - Dive provides a burst of forward momentum and can automatically convert to prone on landing.
 - 飞扑提供一段前冲动量，落地后可自动转入趴下。
 ### Peek / 探头
-- The body leans around a foot-anchored pivot.
 - When both keys are held, the most recently pressed direction wins (configurable).
 - Left/right switching automatically calculates transition time based on travel distance for a smoother continuous feel.
-- 身体绕脚底锚点侧倾。
 - 同时按住两键时，以最近按下的方向为准（可配置）。
 - 左右快速切换时自动根据横移距离计算过渡时间，动作更连贯。
 ### In-game config screen / 游戏内配置界面

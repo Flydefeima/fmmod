@@ -15,31 +15,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * 探头：整个玩家体积绕<b>脚底</b>竖直轴侧倾 θ。
- *
- * <p><b>方向切换的过渡</b>：所有方向变化统一使用 ease-out cubic 缓动
- * （起步快、收尾慢）。基准时长由 {@code peek.transitionSeconds} 定义。
- *
- * <p><b>统一横移</b>：碰撞箱、第三人称模型、第一/第三人称相机全部基于
- * {@code peek.distance} 同步横移。
- *
- * <p><b>撞墙检查</b>：{@link #isPoseClear} 检测目标方向的倾斜碰撞箱
- * （旋转后的 AABB 外接盒，即 F3+B 显示的白色线框）是否与世界方块重叠。
- * <ul>
- *   <li>{@link #trySet} 启动检查——空间不够拒绝探头；</li>
- *   <li>{@link #tick} 每 tick 检查——探头过程中撞墙停止探头 + 停止耐力消耗。</li>
- * </ul>
- *
- * <p><b>旋转方向说明</b>：{@link #boxAt} 的旋转矩阵方向必须与
- * {@code PeekHitboxRenderMixin}（白线渲染，用 JOML {@code Quaternionf}
- * 绕前轴旋转）以及 {@link #worldToLocal} / {@link #localToWorld}
- * （{@code PeekExplosionMixin} / {@code PeekProjectileMixin} 用）一致。
- * MC 左手系下 JOML 的右手系旋转与 CCW 数学矩阵是镜像的——因此
- * {@code boxAt} 内部需要对 {@code theta} 取反。若不取反，外接 AABB 会
- * 往探头<b>反方向</b>倾斜，`isPoseClear` 检测的是「反方向的假盒子」，
- * 白线内明明有方块也检测不到。
- */
 public final class PeekAction {
 
     public static final PeekAction INSTANCE = new PeekAction();
@@ -49,7 +24,6 @@ public final class PeekAction {
     private static final double EPS = 1.0E-4;
     private static final double COLLISION_SKIN = 0.015D;
 
-    // ---- 探头碰撞箱常量（与玩家原版碰撞箱一致）----
     private static final double HITBOX_WIDTH          = 0.6D;
     private static final double HITBOX_HEIGHT         = 1.8D;
     private static final double HITBOX_CROUCH_HEIGHT  = 1.5D;
@@ -121,7 +95,11 @@ public final class PeekAction {
         return p.yBodyRotO + (p.yBodyRot - p.yBodyRotO) * partial;
     }
 
-    public AABB baseBoxAt(Player p, double signedOffset) {
+    public static float headYaw(Player p, float partial) {
+        return p.yHeadRotO + (p.yHeadRot - p.yHeadRotO) * partial;
+    }
+
+    private AABB baseBoxAt(Player p, double signedOffset, float yaw) {
         AABB bb = p.getBoundingBox();
         double width  = HITBOX_WIDTH;
         double height = p.isCrouching() ? HITBOX_CROUCH_HEIGHT : HITBOX_HEIGHT;
@@ -130,7 +108,7 @@ public final class PeekAction {
         double cz = (bb.minZ + bb.maxZ) * 0.5;
 
         if (Math.abs(signedOffset) > EPS) {
-            double rad = Math.toRadians(p.yBodyRot);
+            double rad = Math.toRadians(yaw);
             cx += -Math.cos(rad) * signedOffset;
             cz += -Math.sin(rad) * signedOffset;
         }
@@ -139,12 +117,16 @@ public final class PeekAction {
         return new AABB(cx - halfW, bb.minY, cz - halfW, cx + halfW, bb.minY + height, cz + halfW);
     }
 
+    public AABB baseBoxAt(Player p, double signedOffset) {
+        return baseBoxAt(p, signedOffset, p.yHeadRot);
+    }
+
     public AABB baseBox(Player p) {
-        return baseBoxAt(p, targetOffset(p));
+        return baseBoxAt(p, targetOffset(p), p.yHeadRot);
     }
 
     public AABB baseBoxRender(Player p, float partial) {
-        return baseBoxAt(p, smoothOffset(p, partial));
+        return baseBoxAt(p, smoothOffset(p, partial), headYaw(p, partial));
     }
 
     public static Vec3 pivotOf(AABB base) {
@@ -186,39 +168,25 @@ public final class PeekAction {
         return new Vec3(pv.x + xr * rX + l.z * fX, pv.y + yu, pv.z + xr * rZ + l.z * fZ);
     }
 
-    public boolean containsImmediate(Player p, Vec3 w) {
-        Vec3 pv = pivot(p);
-        AABB localBox = baseBox(p).move(-pv.x, -pv.y, -pv.z);
-        return localBox.contains(worldToLocal(p, w, p.yBodyRot, thetaImmediate(p)));
+    public boolean splitPose() {
+        return MoveConfig.INSTANCE.peekSplitBody.get();
     }
 
-    public Optional<Vec3> clipImmediate(Player p, Vec3 start, Vec3 end, float inflate) {
-        Vec3 pv = pivot(p);
-        AABB localBox = baseBox(p).move(-pv.x, -pv.y, -pv.z);
-        if (inflate > 0.0F) localBox = localBox.inflate(inflate);
+    public double waistHeight(Player p) {
+        return p.isCrouching() ? 0.6D : 0.75D;
+    }
 
-        Optional<Vec3> hl = localBox.clip(
-                worldToLocal(p, start, p.yBodyRot, thetaImmediate(p)),
-                worldToLocal(p, end, p.yBodyRot, thetaImmediate(p))
+    private static AABB union(AABB a, AABB b) {
+        return new AABB(
+                Math.min(a.minX, b.minX), Math.min(a.minY, b.minY), Math.min(a.minZ, b.minZ),
+                Math.max(a.maxX, b.maxX), Math.max(a.maxY, b.maxY), Math.max(a.maxZ, b.maxZ)
         );
-        return hl.map(vec3 -> localToWorld(p, vec3, p.yBodyRot, thetaImmediate(p)));
     }
 
-    public AABB boxAt(Player p, float bodyYaw, double offset) {
-        AABB base = baseBoxAt(p, offset);
-        double max = MoveConfig.INSTANCE.peekDistance.get();
-        if (max <= 0.0 || Math.abs(offset) < EPS) return base;
-
-        double halfW = (base.maxX - base.minX) * 0.5;
-        double h     = base.maxY - base.minY;
-        double pvX = (base.minX + base.maxX) * 0.5;
-        double pvZ = (base.minZ + base.maxZ) * 0.5;
-
-        // 取反 theta：与 PeekHitboxRenderMixin（JOML 右手系绕前向量旋转）
-        // 以及 worldToLocal / localToWorld 的旋转方向保持一致。
-        // 若不取反，外接 AABB 会往探头反方向倾斜——isPoseClear 检测的是
-        // 「反方向的假盒子」，白线内明明有方块也检测不到（用户观察到的 bug）。
-        double theta = -Math.toRadians((offset / max) * MoveConfig.INSTANCE.peekAngleThirdPerson.get());
+    private static AABB rotatedBox(
+            Vec3 pivot, double halfW, double height,
+            float bodyYaw, double theta
+    ) {
         double rad = Math.toRadians(bodyYaw);
         double rX = -Math.cos(rad), rZ = -Math.sin(rad);
         double fX = -Math.sin(rad), fZ = Math.cos(rad);
@@ -231,46 +199,275 @@ public final class PeekAction {
         for (int sx = -1; sx <= 1; sx += 2) {
             double xr = sx * halfW;
             for (int sy = 0; sy <= 1; sy++) {
-                double yu = sy * h;
+                double yu = sy * height;
                 for (int sz = -1; sz <= 1; sz += 2) {
                     double zf = sz * halfW;
                     double xr2 = xr * cosT - yu * sinT;
                     double yu2 = xr * sinT + yu * cosT;
-                    double wx = pvX + xr2 * rX + zf * fX;
-                    double wy = base.minY + yu2;
-                    double wz = pvZ + xr2 * rZ + zf * fZ;
-                    minX = Math.min(minX, wx); maxX = Math.max(maxX, wx);
-                    minY = Math.min(minY, wy); maxY = Math.max(maxY, wy);
-                    minZ = Math.min(minZ, wz); maxZ = Math.max(maxZ, wz);
+                    double wx = pivot.x + xr2 * rX + zf * fX;
+                    double wy = pivot.y + yu2;
+                    double wz = pivot.z + xr2 * rZ + zf * fZ;
+
+                    minX = Math.min(minX, wx);
+                    maxX = Math.max(maxX, wx);
+                    minY = Math.min(minY, wy);
+                    maxY = Math.max(maxY, wy);
+                    minZ = Math.min(minZ, wz);
+                    maxZ = Math.max(maxZ, wz);
                 }
             }
         }
         return new AABB(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
+    /**
+     * 下半身碰撞箱恢复为完整腰高，不再裁剪。
+     * 上半身旋转后的外接盒可能在腰部附近与下半身盒重叠，命中判定只结算一次。
+     */
+    private AABB lowerFromBase(Player p, AABB base) {
+        double waistY = Math.min(base.maxY, base.minY + waistHeight(p));
+        return new AABB(
+                base.minX, base.minY, base.minZ,
+                base.maxX, waistY, base.maxZ
+        );
+    }
+
+    public AABB lowerBoxAt(Player p, double signedOffset) {
+        return lowerFromBase(p, baseBoxAt(p, signedOffset, p.yHeadRot));
+    }
+
+    public AABB upperBoxAt(Player p, float yaw, double signedOffset) {
+        AABB base = baseBoxAt(p, signedOffset, yaw);
+        double waistY = Math.min(base.maxY, base.minY + waistHeight(p));
+        double h = base.maxY - waistY;
+        double halfW = (base.maxX - base.minX) * 0.5;
+
+        double cx = (base.minX + base.maxX) * 0.5;
+        double cz = (base.minZ + base.maxZ) * 0.5;
+
+        if (h <= EPS) {
+            return new AABB(cx - halfW, waistY, cz - halfW, cx + halfW, waistY, cz + halfW);
+        }
+
+        double max = MoveConfig.INSTANCE.peekDistance.get();
+        if (max <= 0.0 || Math.abs(signedOffset) < EPS) {
+            return new AABB(cx - halfW, waistY, cz - halfW, cx + halfW, waistY + h, cz + halfW);
+        }
+
+        double theta = -Math.toRadians(
+                (signedOffset / max) * MoveConfig.INSTANCE.peekAngleThirdPerson.get()
+        );
+        return rotatedBox(
+                new Vec3(cx, waistY, cz),
+                halfW, h, yaw, theta
+        );
+    }
+
+    public AABB lowerBox(Player p) {
+        return lowerBoxAt(p, targetOffset(p));
+    }
+
+    public AABB upperBox(Player p) {
+        return upperBoxAt(p, p.yHeadRot, targetOffset(p));
+    }
+
+    public AABB lowerBoxRender(Player p, float partial) {
+        return lowerFromBase(p, baseBoxRender(p, partial));
+    }
+
+    public AABB upperBoxRender(Player p, float partial) {
+        return upperBoxAt(p, headYaw(p, partial), smoothOffset(p, partial));
+    }
+
+    public AABB splitUnionBox(Player p) {
+        return union(lowerBox(p), upperBox(p));
+    }
+
+    public Vec3 waistPivot(Player p) {
+        AABB base = baseBox(p);
+        double waistY = Math.min(base.maxY, base.minY + waistHeight(p));
+        return new Vec3(
+                (base.minX + base.maxX) * 0.5,
+                waistY,
+                (base.minZ + base.maxZ) * 0.5
+        );
+    }
+
+    public Vec3 waistPivotRender(Player p, float partial) {
+        AABB base = baseBoxRender(p, partial);
+        double waistY = Math.min(base.maxY, base.minY + waistHeight(p));
+        return new Vec3(
+                (base.minX + base.maxX) * 0.5,
+                waistY,
+                (base.minZ + base.maxZ) * 0.5
+        );
+    }
+
+    public AABB upperLocalBox(Player p) {
+        double total = p.isCrouching() ? HITBOX_CROUCH_HEIGHT : HITBOX_HEIGHT;
+        double h = total - waistHeight(p);
+        double halfW = HITBOX_WIDTH * 0.5;
+        return new AABB(-halfW, 0.0, -halfW, halfW, h, halfW);
+    }
+
+    public Vec3 worldToLocalAround(Vec3 pivot, Vec3 w, float bodyYaw, double theta) {
+        Vec3 d = w.subtract(pivot);
+        double rad = Math.toRadians(bodyYaw);
+        double rX = -Math.cos(rad), rZ = -Math.sin(rad);
+        double fX = -Math.sin(rad), fZ = Math.cos(rad);
+        double xr = d.x * rX + d.z * rZ;
+        double zf = d.x * fX + d.z * fZ;
+        double cosT = Math.cos(theta), sinT = Math.sin(theta);
+        return new Vec3(
+                xr * cosT - d.y * sinT,
+                xr * sinT + d.y * cosT,
+                zf
+        );
+    }
+
+    public Vec3 localToWorldAround(Vec3 pivot, Vec3 l, float bodyYaw, double theta) {
+        double cosT = Math.cos(theta), sinT = Math.sin(theta);
+        double xr = l.x * cosT + l.y * sinT;
+        double yu = -l.x * sinT + l.y * cosT;
+
+        double rad = Math.toRadians(bodyYaw);
+        double rX = -Math.cos(rad), rZ = -Math.sin(rad);
+        double fX = -Math.sin(rad), fZ = Math.cos(rad);
+
+        return new Vec3(
+                pivot.x + xr * rX + l.z * fX,
+                pivot.y + yu,
+                pivot.z + xr * rZ + l.z * fZ
+        );
+    }
+
+    public AABB boxAt(Player p, float yaw, double offset) {
+        if (splitPose()) {
+            AABB base = baseBoxAt(p, offset, yaw);
+            return union(
+                    lowerFromBase(p, base),
+                    upperBoxAt(p, yaw, offset)
+            );
+        }
+
+        AABB base = baseBoxAt(p, offset, yaw);
+        double max = MoveConfig.INSTANCE.peekDistance.get();
+        if (max <= 0.0 || Math.abs(offset) < EPS) return base;
+
+        double halfW = (base.maxX - base.minX) * 0.5;
+        double h     = base.maxY - base.minY;
+        double pvX = (base.minX + base.maxX) * 0.5;
+        double pvZ = (base.minZ + base.maxZ) * 0.5;
+
+        double theta = -Math.toRadians(
+                (offset / max) * MoveConfig.INSTANCE.peekAngleThirdPerson.get()
+        );
+        return rotatedBox(
+                new Vec3(pvX, base.minY, pvZ),
+                halfW, h, yaw, theta
+        );
+    }
+
     public AABB box(Player p, float partial) {
+        if (splitPose()) {
+            return union(
+                    lowerBoxRender(p, partial),
+                    upperBoxRender(p, partial)
+            );
+        }
         return boxAt(p, bodyYaw(p, partial), smoothOffset(p, partial));
     }
 
-    /**
-     * 目标方向的倾斜碰撞箱是否无方块阻挡。
-     *
-     * <p>检测的是 F3+B 显示的白色斜线框（旋转后的 AABB 外接盒）是否与
-     * 世界碰撞体重叠。用于：
-     * <ul>
-     *   <li>{@link #trySet} 启动检查——空间不够拒绝探头；</li>
-     *   <li>{@link #tick} 每 tick 检查——探头过程中撞墙停止探头。</li>
-     * </ul>
-     *
-     * <p>脚底平面以下的旋转延伸会被截断到 {@code base.minY}，避免地面
-     * 方块误触发；头顶不截断（撞天花板时停止合理）。
-     */
+    // ---- 上下半身判定（重叠部分只算一次）----
+    public boolean containsLower(Player p, Vec3 w) {
+        return lowerBox(p).contains(w);
+    }
+
+    public boolean containsUpper(Player p, Vec3 w) {
+        Vec3 wp = waistPivot(p);
+        Vec3 l = worldToLocalAround(wp, w, p.yHeadRot, thetaImmediate(p));
+        return upperLocalBox(p).contains(l);
+    }
+
+    public boolean containsSplit(Player p, Vec3 w) {
+        return containsLower(p, w) || containsUpper(p, w);
+    }
+
+    public boolean containsImmediate(Player p, Vec3 w) {
+        if (splitPose()) {
+            return containsSplit(p, w);
+        }
+
+        Vec3 pv = pivot(p);
+        AABB localBox = baseBox(p).move(-pv.x, -pv.y, -pv.z);
+        return localBox.contains(worldToLocal(p, w, p.yHeadRot, thetaImmediate(p)));
+    }
+
+    public Optional<Vec3> clipImmediate(Player p, Vec3 start, Vec3 end, float inflate) {
+        if (splitPose()) {
+            // 分别求上下盒命中点，但最终只返回最近的一个，避免重叠区重复命中。
+            Optional<Vec3> lowerHit = lowerBox(p).inflate(inflate).clip(start, end);
+
+            Vec3 wp = waistPivot(p);
+            double theta = thetaImmediate(p);
+            AABB local = upperLocalBox(p).inflate(inflate);
+
+            Optional<Vec3> upperLocalHit = local.clip(
+                    worldToLocalAround(wp, start, p.yHeadRot, theta),
+                    worldToLocalAround(wp, end, p.yHeadRot, theta)
+            );
+            Optional<Vec3> upperHit = upperLocalHit.map(v ->
+                    localToWorldAround(wp, v, p.yHeadRot, theta)
+            );
+
+            Vec3 best = null;
+            if (lowerHit.isPresent()) best = lowerHit.get();
+            if (upperHit.isPresent()) {
+                if (best == null
+                        || start.distanceToSqr(upperHit.get()) < start.distanceToSqr(best)) {
+                    best = upperHit.get();
+                }
+            }
+            return Optional.ofNullable(best);
+        }
+
+        Vec3 pv = pivot(p);
+        AABB localBox = baseBox(p).move(-pv.x, -pv.y, -pv.z);
+        if (inflate > 0.0F) localBox = localBox.inflate(inflate);
+
+        Optional<Vec3> hl = localBox.clip(
+                worldToLocal(p, start, p.yHeadRot, thetaImmediate(p)),
+                worldToLocal(p, end, p.yHeadRot, thetaImmediate(p))
+        );
+        return hl.map(vec3 -> localToWorld(p, vec3, p.yHeadRot, thetaImmediate(p)));
+    }
+
     private boolean isPoseClear(Player p, Dir d) {
         double offset = requestedOffset(p, d);
         if (Math.abs(offset) <= EPS) return true;
 
-        AABB rotated = boxAt(p, p.yBodyRot, offset);
-        AABB base = baseBoxAt(p, offset);
+        if (splitPose()) {
+            AABB lower = lowerBoxAt(p, offset);
+            AABB upper = upperBoxAt(p, p.yHeadRot, offset);
+            AABB base = baseBoxAt(p, offset, p.yHeadRot);
+
+            if (upper.maxY > Math.max(upper.minY, base.minY)) {
+                double minY = Math.max(upper.minY, base.minY);
+                AABB upperCollision = new AABB(
+                        upper.minX, minY, upper.minZ,
+                        upper.maxX, upper.maxY, upper.maxZ
+                );
+                if (!p.level().noCollision(p, upperCollision)) return false;
+            }
+
+            if (lower.maxY > lower.minY && !p.level().noCollision(p, lower)) {
+                return false;
+            }
+            return true;
+        }
+
+        AABB rotated = boxAt(p, p.yHeadRot, offset);
+        AABB base = baseBoxAt(p, offset, p.yHeadRot);
 
         double minY = Math.max(rotated.minY, base.minY);
         if (rotated.maxY <= minY) return true;
@@ -318,8 +515,6 @@ public final class PeekAction {
         boolean isStaminaOwner = !player.level().isClientSide || SlideClientHelper.isLocalPlayer(player);
         if (!isStaminaOwner) return;
 
-        // 探头过程中每 tick 检查倾斜碰撞箱是否进墙。
-        // 有方块阻挡 → 停止探头（停止耐力消耗 + 广播 NONE）。
         if (!isPoseClear(player, dir(player))) {
             stop(player);
             if (player.level().isClientSide) NetworkHandler.sendPeekSet(Dir.NONE);

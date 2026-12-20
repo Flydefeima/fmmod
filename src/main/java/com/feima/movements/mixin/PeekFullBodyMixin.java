@@ -1,9 +1,14 @@
 package com.feima.movements.mixin;
 
 import com.feima.movements.action.PeekAction;
+import com.feima.movements.client.PeekRenderState;
+import com.feima.movements.config.MoveConfig;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.util.Mth;
@@ -15,23 +20,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * 探头：整体模型绕脚底竖直轴倾斜 θ，同时同步横移。
- *
- * <p>push / pop 配对通过 {@link #fmm$peekPushed} 保证：pop 时读取它而非
- * 重算 {@link #fmm$shouldApply}，消除「push / pop 条件在 apply 与 pop
- * 之间变化导致栈不平衡」的风险。
- *
- * <p><b>与 {@link SlideFullBodyMixin} 的 priority 关系</b>：
- * <pre>
- *   Slide    priority = 1700  ← 先 push / 后 pop
- *   Peek     priority = 1800  ← 后 push / 先 pop
- * </pre>
- * Mixin 规则：priority 低 = 先执行。同一 setupAnim AFTER 注入点下
- * 执行顺序为 1700 → 1800；RETURN 注入点的 pop 顺序为 1800 → 1700。
- * <b>LIFO 栈平衡</b>：当前由 ActionExclusivity 保证两者不同时激活，
- * 但若未来放宽互斥，栈仍然正确配对。
- */
+import java.util.HashSet;
+import java.util.Set;
+
 @Mixin(value = LivingEntityRenderer.class, priority = 1800)
 public abstract class PeekFullBodyMixin {
 
@@ -60,6 +51,8 @@ public abstract class PeekFullBodyMixin {
             int packedLight,
             CallbackInfo ci
     ) {
+        PeekRenderState.CURRENT.remove();
+
         if (!fmm$shouldApply(entity, partialTicks)) {
             fmm$peekPushed.set(Boolean.FALSE);
             return;
@@ -67,11 +60,10 @@ public abstract class PeekFullBodyMixin {
 
         Player player = (Player) entity;
         double offset = PeekAction.INSTANCE.smoothOffset(player, partialTicks);
-        double max = com.feima.movements.config.MoveConfig.INSTANCE.peekDistance.get();
+        double max = MoveConfig.INSTANCE.peekDistance.get();
         double ratio = offset / max;
 
-        float angle = (float) (ratio
-                * com.feima.movements.config.MoveConfig.INSTANCE.peekAngleThirdPerson.get());
+        float angle = (float) (ratio * MoveConfig.INSTANCE.peekAngleThirdPerson.get());
         float rad = -angle * Mth.DEG_TO_RAD;
         float lateral = (float) -offset;
 
@@ -79,9 +71,48 @@ public abstract class PeekFullBodyMixin {
         fmm$peekPushed.set(Boolean.TRUE);
 
         poseStack.translate(lateral, 0.0F, 0.0F);
-        poseStack.translate(0.0F, FOOT_PIVOT_Y, 0.0F);
-        poseStack.mulPose(Axis.ZP.rotation(rad));
-        poseStack.translate(0.0F, -FOOT_PIVOT_Y, 0.0F);
+
+        if (MoveConfig.INSTANCE.peekSplitBody.get()) {
+            LivingEntityRenderer<?, ?> renderer =
+                    (LivingEntityRenderer<?, ?>) (Object) this;
+
+            if (renderer.getModel() instanceof HumanoidModel<?> humanoid) {
+                Set<ModelPart> upperRoots = new HashSet<>();
+                upperRoots.add(humanoid.head);
+                upperRoots.add(humanoid.hat);
+                upperRoots.add(humanoid.body);
+                upperRoots.add(humanoid.leftArm);
+                upperRoots.add(humanoid.rightArm);
+
+                ModelPart leftPants = null;
+                ModelPart rightPants = null;
+
+                if (humanoid instanceof PlayerModel<?> playerModel) {
+                    upperRoots.add(playerModel.jacket);
+                    upperRoots.add(playerModel.leftSleeve);
+                    upperRoots.add(playerModel.rightSleeve);
+                    leftPants = playerModel.leftPants;
+                    rightPants = playerModel.rightPants;
+                }
+
+                float waistPivotY = (float) PeekAction.INSTANCE.waistHeight(player);
+
+                PeekRenderState.CURRENT.set(new PeekRenderState.State(
+                        upperRoots,
+                        humanoid.leftLeg,
+                        humanoid.rightLeg,
+                        leftPants,
+                        rightPants,
+                        rad,
+                        rad < 0.0F,
+                        waistPivotY
+                ));
+            }
+        } else {
+            poseStack.translate(0.0F, FOOT_PIVOT_Y, 0.0F);
+            poseStack.mulPose(Axis.ZP.rotation(rad));
+            poseStack.translate(0.0F, -FOOT_PIVOT_Y, 0.0F);
+        }
     }
 
     @Inject(
@@ -101,6 +132,7 @@ public abstract class PeekFullBodyMixin {
     ) {
         if (!Boolean.TRUE.equals(fmm$peekPushed.get())) return;
         fmm$peekPushed.set(Boolean.FALSE);
+        PeekRenderState.CURRENT.remove();
         poseStack.popPose();
     }
 

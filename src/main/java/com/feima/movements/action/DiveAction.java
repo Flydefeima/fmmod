@@ -191,6 +191,10 @@ public final class DiveAction {
 
         if (!MoveConfig.INSTANCE.diveConvertToProneOnLand.get()) return;
         if (!player.onGround()) return;
+        if (MoveConfig.INSTANCE.proneHoldEnabled.get()
+                && !ProneAction.INSTANCE.isHoldIntent(player)) {
+            return;
+        }
 
         // 客户端仅 stop 自己，转 prone 由服务端权威执行并广播。
         if (player.level().isClientSide) {

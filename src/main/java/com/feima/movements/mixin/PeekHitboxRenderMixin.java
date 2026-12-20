@@ -17,29 +17,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * F3+B：探头时隐藏原版静态 AABB，改画「旋转后的白色斜长方体」。
+ * F3+B：探头时隐藏原版静态 AABB，改画探头碰撞箱。
  *
- * <p>做法：在 {@code renderHitbox} 的 HEAD 处取消原逻辑，然后自己重画：
+ * <p>peek.splitBody=false：保持原逻辑，画整体绕脚底旋转的白色斜长方体。
+ * <p>peek.splitBody=true：画两个盒子：
  * <ul>
- *   <li><b>不画</b>原版白色静态 AABB（未旋转的玩家盒）</li>
- *   <li><b>不画</b>原版底部红色标记（LivingEntity 分支）</li>
- *   <li><b>保留</b>视线终点的小红方块（原版就有）</li>
- *   <li><b>新增</b>旋转后的白色斜长方体线框</li>
+ *   <li>下半身：竖直轴对齐盒（已包含统一横移）；</li>
+ *   <li>上半身：绕腰部枢轴倾斜的斜盒。</li>
  * </ul>
- *
- * <p>旋转 pivot 在<b>脚底</b>（{@code base.minY}），与第三人称模型
- * （{@code PeekFullBodyMixin}）使用的 pivot 一致，因此线框形状与
- * 模型倾斜形状精确匹配。
- *
- * <p>本 Mixin 使用<b>渲染几何</b>（baseBoxRender / pivotOf /
- * thetaRender），跟随 {@code peek.transitionTicks} 过渡。
- *
- * <p><b>为什么 bodyYaw 用插值版本</b>：{@code pivotOf(baseBoxRender(...))}
- * 与 {@code thetaRender(...)} 都已经基于 {@code partialTicks} 插值，而
- * 旋转轴 {@code bodyYaw} 若读 {@code player.yBodyRot} 的瞬时值，就会在
- * 快速转头时与体积中心 / 倾斜角的时间基准不一致，白色斜盒在旋转轴上
- * 出现 tick 级抖动。改用 {@link PeekAction#bodyYaw(Player, float)}
- * 让三者时间基准统一。
  */
 @Mixin(EntityRenderDispatcher.class)
 public abstract class PeekHitboxRenderMixin {
@@ -64,18 +49,21 @@ public abstract class PeekHitboxRenderMixin {
                 endPos.x + 0.15D, endPos.y + 0.15D, endPos.z + 0.15D,
                 1.0F, 0.0F, 0.0F, 1.0F);
 
-        // ---- 旋转后的白色斜长方体（渲染几何，带过渡）----
-        AABB base = PeekAction.INSTANCE.baseBoxRender(player, partialTicks);
-        Vec3 pv = PeekAction.pivotOf(base);  // 底边中心（脚底）
+        if (PeekAction.INSTANCE.splitPose()) {
+            fmm$renderSplitHitbox(poseStack, buffer, player, entity, partialTicks);
+            ci.cancel();
+            return;
+        }
 
-        // pivot 相对实体 tick 位置的偏移（renderHitbox 的 poseStack 原点
-        // 在实体渲染位置）。
+        // ---- 旧逻辑：整体绕脚底旋转的白色斜长方体 ----
+        AABB base = PeekAction.INSTANCE.baseBoxRender(player, partialTicks);
+        Vec3 pv = PeekAction.pivotOf(base);
+
         double pivotRelX = pv.x - entity.getX();
         double pivotRelY = pv.y - entity.getY();
         double pivotRelZ = pv.z - entity.getZ();
 
         double theta = PeekAction.INSTANCE.thetaRender(player, partialTicks);
-        // 插值后的 bodyYaw，与 baseBoxRender / thetaRender 的时间基准一致
         float bodyYaw = PeekAction.bodyYaw(player, partialTicks);
         double rad = Math.toRadians(bodyYaw);
         double fX = -Math.sin(rad);
@@ -97,14 +85,75 @@ public abstract class PeekHitboxRenderMixin {
                 }
             }
 
-            // pivot 在底边中心：局部盒 y 从 0（脚底）到 height（头顶）。
             AABB localBox = new AABB(-halfW, 0.0, -halfW, halfW, height, halfW);
             LevelRenderer.renderLineBox(poseStack, buffer, localBox,
-                    1.0F, 1.0F, 1.0F, 1.0F); // 原版白色
+                    1.0F, 1.0F, 1.0F, 1.0F);
         } finally {
             poseStack.popPose();
         }
 
         ci.cancel();
+    }
+
+    private static void fmm$renderSplitHitbox(
+            PoseStack poseStack,
+            VertexConsumer buffer,
+            Player player,
+            Entity entity,
+            float partialTicks
+    ) {
+        // ---- 下半身：竖直轴对齐盒 ----
+        AABB lower = PeekAction.INSTANCE.lowerBoxRender(player, partialTicks);
+        double lx0 = lower.minX - entity.getX();
+        double ly0 = lower.minY - entity.getY();
+        double lz0 = lower.minZ - entity.getZ();
+        double lx1 = lower.maxX - entity.getX();
+        double ly1 = lower.maxY - entity.getY();
+        double lz1 = lower.maxZ - entity.getZ();
+
+        LevelRenderer.renderLineBox(poseStack, buffer,
+                lx0, ly0, lz0, lx1, ly1, lz1,
+                1.0F, 1.0F, 1.0F, 1.0F);
+
+        // ---- 上半身：绕腰部枢轴倾斜 ----
+        AABB base = PeekAction.INSTANCE.baseBoxRender(player, partialTicks);
+        double waistY = Math.min(base.maxY, base.minY + PeekAction.INSTANCE.waistHeight(player));
+        double halfW = (base.maxX - base.minX) * 0.5;
+        double upperH = Math.max(0.0D, base.maxY - waistY);
+
+        if (upperH <= 1.0E-4D) return;
+
+        Vec3 waistPivot = PeekAction.INSTANCE.waistPivotRender(player, partialTicks);
+
+        double pivotRelX = waistPivot.x - entity.getX();
+        double pivotRelY = waistPivot.y - entity.getY();
+        double pivotRelZ = waistPivot.z - entity.getZ();
+
+        double theta = PeekAction.INSTANCE.thetaRender(player, partialTicks);
+        float yaw = PeekAction.headYaw(player, partialTicks);
+        double rad = Math.toRadians(yaw);
+        double fX = -Math.sin(rad);
+        double fZ =  Math.cos(rad);
+
+        poseStack.pushPose();
+        try {
+            poseStack.translate(pivotRelX, pivotRelY, pivotRelZ);
+
+            if (Math.abs(theta) > 1.0E-4) {
+                Vector3f axis = new Vector3f((float) fX, 0.0F, (float) fZ);
+                if (axis.lengthSquared() > 1.0E-8F) {
+                    axis.normalize();
+                    Quaternionf q = new Quaternionf().rotateAxis((float) theta, axis);
+                    poseStack.mulPose(q);
+                }
+            }
+
+            // 腰部为 y=0，向上到 upperH
+            AABB localUpper = new AABB(-halfW, 0.0D, -halfW, halfW, upperH, halfW);
+            LevelRenderer.renderLineBox(poseStack, buffer, localUpper,
+                    1.0F, 1.0F, 1.0F, 1.0F);
+        } finally {
+            poseStack.popPose();
+        }
     }
 }

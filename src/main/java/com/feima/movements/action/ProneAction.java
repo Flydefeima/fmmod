@@ -16,11 +16,30 @@ public final class ProneAction {
 
     private final Set<UUID> serverProne = ConcurrentHashMap.newKeySet();
     private final Set<UUID> clientProne = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> serverHoldIntent = ConcurrentHashMap.newKeySet();
+    private final Set<UUID> clientHoldIntent = ConcurrentHashMap.newKeySet();
 
     private ProneAction() {}
 
     private Set<UUID> data(Player p) {
         return p.level().isClientSide ? clientProne : serverProne;
+    }
+
+    private Set<UUID> holdIntents(Player p) {
+        return p.level().isClientSide ? clientHoldIntent : serverHoldIntent;
+    }
+
+    /** 记录长按趴下键是否仍处于按住状态。 */
+    public void setHoldIntent(Player player, boolean held) {
+        if (held) {
+            holdIntents(player).add(player.getUUID());
+        } else {
+            holdIntents(player).remove(player.getUUID());
+        }
+    }
+
+    public boolean isHoldIntent(Player player) {
+        return holdIntents(player).contains(player.getUUID());
     }
 
     public boolean isProne(Player player) {
@@ -106,6 +125,8 @@ public final class ProneAction {
     public void forget(UUID id) {
         serverProne.remove(id);
         clientProne.remove(id);
+        serverHoldIntent.remove(id);
+        clientHoldIntent.remove(id);
     }
 
     public boolean forcePose(Player player) {
