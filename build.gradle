@@ -9,7 +9,7 @@ ext {
 }
 
 group            = 'com.feima.movements'
-version          = '2.1.0'
+version          = '2.1.1'
 
 base {
     archivesName = 'FeimasMovements-forge-1.20(.1)'
@@ -53,10 +53,6 @@ mixin {
 repositories {
     mavenCentral()
 
-    // Shedaniel 官方 maven —— Cloth Config 的权威来源，比 Modrinth 更省心
-    maven { url "https://maven.shedaniel.me/" }
-
-    // Modrinth 备用（如果某个依赖只在 Modrinth 上发布时使用）
     exclusiveContent {
         forRepository {
             maven {
@@ -64,20 +60,18 @@ repositories {
                 url = "https://api.modrinth.com/maven"
             }
         }
-        // forRepositories(fg.repository) // ForgeGradle 6 已移除 fg.repository
+        forRepositories(fg.repository)
         filter {
             includeGroup "maven.modrinth"
         }
     }
 
-    // 本地 libs 目录（TaCZ jar 放这里）
     flatDir { dirs 'libs' }
 }
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
-    // TaCZ 编译期依赖（本地 jar，便于精确控制版本）
     def taczJar = file('libs/tacz-forge-1.20.1-1.1.8.jar')
     if (taczJar.exists()) {
         implementation fg.deobf(files(taczJar))
@@ -85,11 +79,7 @@ dependencies {
         logger.warn("TaCZ jar not found at ${taczJar}; TaCZ compat will not be available at compile time")
     }
 
-    // Cloth Config 可选依赖（编译期可见，运行时不打包）
-    compileOnly "me.shedaniel.cloth:cloth-config-forge:11.1.136"
-
-    // 备用：用 Modrinth 拉 Cloth Config（和上面二选一，不要同时加）
-    // compileOnly "maven.modrinth:9s6osm5g:t8TXrZvZ"
+    compileOnly fg.deobf("maven.modrinth:9s6osm5g:XDxq18VI")
 
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 }
