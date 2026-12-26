@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.feima.movements.mixin.compat.tacz",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "TaCZCrawlSlideKeyConflictMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
