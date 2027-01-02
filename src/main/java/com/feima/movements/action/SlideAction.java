@@ -2,7 +2,6 @@ package com.feima.movements.action;
 
 import com.feima.movements.client.SlideClientHelper;
 import com.feima.movements.config.MoveConfig;
-import com.feima.movements.mixin.PlayerSprintParticleInvoker;
 import com.feima.movements.network.NetworkHandler;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Pose;
@@ -253,58 +252,28 @@ public final class SlideAction {
         if (last != null && seq <= last) return;
         clientLastSeq.put(id, seq);
 
-        if (SlideClientHelper.isLocalPlayer(player)) {
-            if (MoveConfig.INSTANCE.staminaEnabled.get()) {
-                StaminaTracker.INSTANCE.set(player, stamina);
-            }
-
-            if (sliding) {
-                ActionExclusivity.stopOthers(player, ActionExclusivity.Action.SLIDE);
-
-                State state = clientStates.get(id);
-                if (state == null) {
-                    state = new State(player.getYRot(), speed, false);
-                    clientStates.put(id, state);
-                    clientPoseGrace.remove(id);
-                    ensureStandingPose(player);
-                    player.refreshDimensions();
-                } else {
-                    state.speed = Mth.lerp(SPEED_RESYNC_FACTOR, state.speed, speed);
-                }
-            } else {
-                State removed = clientStates.remove(id);
-                if (removed != null) {
-                    beginPoseGrace(player);
-                    ensureStandingPose(player);
-                    player.refreshDimensions();
-                    if (rejected && removed.wasSprinting && !player.isSprinting()) {
-                        player.setSprinting(true);
-                    }
-                }
-                if (rejected) {
-                    clientTriggerCds.remove(id);
-                }
+        // 远端只切换姿态；只有本地预测参与耐力、速度和疾跑校正。
+        boolean local = SlideClientHelper.isLocalPlayer(player);
+        if (local && MoveConfig.INSTANCE.staminaEnabled.get()) StaminaTracker.INSTANCE.set(player, stamina);
+        State state = clientStates.get(id);
+        if (!sliding) {
+            if (state != null) stop(player);
+            if (local && rejected) {
+                clientTriggerCds.remove(id);
+                if (state != null && state.wasSprinting && !player.isSprinting()) player.setSprinting(true);
             }
             return;
         }
-
-        if (sliding) {
-            if (clientStates.containsKey(id)) return;
-
-            ActionExclusivity.stopOthers(player, ActionExclusivity.Action.SLIDE);
-
-            State s = new State(player.getYRot(), 0.0D, false);
-            clientStates.put(id, s);
-            clientPoseGrace.remove(id);
-            ensureStandingPose(player);
-            player.refreshDimensions();
-        } else {
-            if (clientStates.remove(id) != null) {
-                beginPoseGrace(player);
-                ensureStandingPose(player);
-                player.refreshDimensions();
-            }
+        if (state != null && !local) return;
+        ActionExclusivity.stopOthers(player, ActionExclusivity.Action.SLIDE);
+        if (state != null) {
+            state.speed = Mth.lerp(SPEED_RESYNC_FACTOR, state.speed, speed);
+            return;
         }
+        clientStates.put(id, new State(player.getYRot(), local ? speed : 0, false));
+        clientPoseGrace.remove(id);
+        ensureStandingPose(player);
+        player.refreshDimensions();
     }
 
     // ============================================================
@@ -315,7 +284,7 @@ public final class SlideAction {
         boolean isLocalClient = isClient && SlideClientHelper.isLocalPlayer(player);
 
         if (isClient && !isLocalClient) {
-            tickRemotePresentation(player);
+            if (isSliding(player)) SlideClientHelper.spawnParticle(player);
             tickPoseGrace(player);
             return;
         }
@@ -382,11 +351,7 @@ public final class SlideAction {
                 state.direction.z * state.speed
         );
 
-        if (MoveConfig.INSTANCE.slideParticle.get()
-                && player.onGround()
-                && player instanceof PlayerSprintParticleInvoker invoker) {
-            invoker.fmm$spawnSprintParticle();
-        }
+        if (isClient) SlideClientHelper.spawnParticle(player);
 
         if (!isClient && state.ticks % STAMINA_SYNC_INTERVAL == 0) {
             NetworkHandler.broadcastSlideState(player, true);
@@ -400,15 +365,6 @@ public final class SlideAction {
 
         if (state.speed <= endSpeed || state.speed < MIN_SPEED) {
             stop(player);
-        }
-    }
-
-    private void tickRemotePresentation(Player player) {
-        if (!MoveConfig.INSTANCE.slideParticle.get()) return;
-        if (!player.onGround()) return;
-        if (!clientStates.containsKey(player.getUUID())) return;
-        if (player instanceof PlayerSprintParticleInvoker invoker) {
-            invoker.fmm$spawnSprintParticle();
         }
     }
 
@@ -512,17 +468,21 @@ public final class SlideAction {
         Map<UUID, Integer> map = triggerCds(player);
         UUID id = player.getUUID();
         Integer cd = map.get(id);
-        if (cd == null || cd <= 0) return;
-        map.put(id, cd - 1);
+        if (cd == null) return;
+        if (cd <= 1) map.remove(id);
+        else map.put(id, cd - 1);
     }
 
-    public void forget(UUID id) {
+    public void forgetServer(UUID id) {
         serverStates.remove(id);
-        clientStates.remove(id);
         serverTriggerCds.remove(id);
+        serverPoseGrace.remove(id);
+    }
+
+    public void forgetClient(UUID id) {
+        clientStates.remove(id);
         clientTriggerCds.remove(id);
         clientLastSeq.remove(id);
-        serverPoseGrace.remove(id);
         clientPoseGrace.remove(id);
     }
 

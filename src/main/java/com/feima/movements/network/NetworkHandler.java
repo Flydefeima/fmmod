@@ -168,7 +168,8 @@ public final class NetworkHandler {
     public static void sendPeekReject(ServerPlayer player) {
         double stamina = StaminaTracker.INSTANCE.get(player);
         CHANNEL.send(
-                new PeekStatePacket(player.getUUID(), PeekAction.Dir.NONE, true, stamina),
+                // 换向失败时旧方向可能仍合法，回传服务端实际值。
+                new PeekStatePacket(player.getUUID(), PeekAction.INSTANCE.dir(player), true, stamina),
                 PacketDistributor.PLAYER.with(player)
         );
     }

@@ -29,26 +29,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * <p>对所有处于滑铲状态的玩家生效（含本地与远端），第一人称本地玩家
  * 跳过（看不到自己）。
  *
- * <p><b>push / pop 配对</b>：pop 时读取 {@link #fmm$slidePushed} 而非
- * 重算 {@link #fmm$shouldApplySlide}，消除「push / pop 条件在 apply
- * 与 pop 之间变化导致栈不平衡」的风险——例如其它 mod 在
- * {@code setupAnim} 之前 {@code @Inject(cancellable)} 早退，令 apply
- * 未执行但 pop 在 RETURN 仍触发，多 pop 一次污染 PoseStack。
- *
- * <p><b>与其它 FullBody Mixin 的叠加顺序（LIFO）</b>：
- * <pre>
- *   Peek     priority = 1800  ← 后 push / 先 pop
- *   Slide    priority = 1700  ← 先 push / 后 pop
- * </pre>
- * Mixin 规则：priority 低 = 先执行。
- * 同一注入点（setupAnim AFTER）下执行顺序为 1700 → 1800，
- * push 顺序为 Slide → Peek；RETURN 注入点的 pop 顺序为 Peek → Slide，
- * <b>LIFO 栈平衡</b>。若未来两者同时激活（当前由 ActionExclusivity 保证
- * 互斥，不会发生），栈仍然按 LIFO 正确配对。
- *
- * <p>注意：当前 1500 组（{@code SlidePartPoseMixin} / {@code ProneArmPoseMixin}）
- * 只改 {@code ModelPart}，不涉及 {@code PoseStack} 栈，它们的 priority
- * 与 FullBody 的 LIFO 无关。
+ * <p>沿用原版模型的矩阵作用域。所有图层画完后，由原版在绘制名牌前出栈。
  */
 @Mixin(value = LivingEntityRenderer.class, priority = 1700)
 public abstract class SlideFullBodyMixin {
@@ -63,15 +44,6 @@ public abstract class SlideFullBodyMixin {
     @Unique private static final float POS_X = 0.0F;
     @Unique private static final float POS_Y = 0.45F;
     @Unique private static final float POS_Z = -0.8F;
-
-    /**
-     * 本帧是否在 {@link #fmm$applySlideRoot} 里 push 过 PoseStack。
-     *
-     * <p>pop 时读取它而非重算 {@link #fmm$shouldApplySlide}，从根上消除
-     * 「push / pop 条件在 apply 与 pop 之间变化导致栈不平衡」的风险。
-     */
-    @Unique private static final ThreadLocal<Boolean> fmm$slidePushed =
-            ThreadLocal.withInitial(() -> Boolean.FALSE);
 
     @Inject(
             method = "render(Lnet/minecraft/world/entity/LivingEntity;FF" +
@@ -93,13 +65,7 @@ public abstract class SlideFullBodyMixin {
             int packedLight,
             CallbackInfo ci
     ) {
-        if (!fmm$shouldApplySlide(entity)) {
-            fmm$slidePushed.set(Boolean.FALSE);
-            return;
-        }
-
-        poseStack.pushPose();
-        fmm$slidePushed.set(Boolean.TRUE);
+        if (!fmm$shouldApplySlide(entity)) return;
 
         // 1) 模型空间平移（方向固定）
         if (POS_X != 0F || POS_Y != 0F || POS_Z != 0F) {
@@ -112,26 +78,6 @@ public abstract class SlideFullBodyMixin {
         if (ROT_Y != 0F) poseStack.mulPose(Axis.YP.rotationDegrees(ROT_Y));
         if (ROT_Z != 0F) poseStack.mulPose(Axis.ZP.rotationDegrees(ROT_Z));
         poseStack.translate(0.0F, -FOOT_PIVOT_Y, 0.0F);
-    }
-
-    @Inject(
-            method = "render(Lnet/minecraft/world/entity/LivingEntity;FF" +
-                     "Lcom/mojang/blaze3d/vertex/PoseStack;" +
-                     "Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
-            at = @At("RETURN")
-    )
-    private void fmm$popSlideRoot(
-            LivingEntity entity,
-            float entityYaw,
-            float partialTicks,
-            PoseStack poseStack,
-            MultiBufferSource buffer,
-            int packedLight,
-            CallbackInfo ci
-    ) {
-        if (!Boolean.TRUE.equals(fmm$slidePushed.get())) return;
-        fmm$slidePushed.set(Boolean.FALSE);
-        poseStack.popPose();
     }
 
     @Unique

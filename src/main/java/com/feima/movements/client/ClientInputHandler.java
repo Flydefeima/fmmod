@@ -34,6 +34,14 @@ public final class ClientInputHandler {
 
     /** 「后按下的探头键生效」模式下，最近一次按下的方向。 */
     private static PeekAction.Dir peekLastPressed = PeekAction.Dir.NONE;
+    private static PeekAction.Dir rejectedPeek = PeekAction.Dir.NONE;
+    private static int retryTicks;
+
+    /** 被挡后持续按同一方向，最多每 5 tick 重试一次；松开或换键立即响应。 */
+    public static void onPeekRejected(PeekAction.Dir predicted) {
+        rejectedPeek = predicted;
+        retryTicks = 5;
+    }
 
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
@@ -103,8 +111,7 @@ public final class ClientInputHandler {
                 // 已经趴下 / 正在飞扑时只维持按住意图，不重复启动动作。
                 if (!ProneAction.INSTANCE.isProne(player)
                         && !DiveAction.INSTANCE.isDiving(player)) {
-                    if (DiveAction.INSTANCE.canDive(player)
-                            && DiveAction.INSTANCE.tryStartClient(player)) {
+                    if (DiveAction.INSTANCE.tryStartClient(player)) {
                         NetworkHandler.sendDive();
                     } else if (ProneAction.INSTANCE.tryStartClient(player)) {
                         NetworkHandler.sendProneSet(true);
@@ -133,8 +140,7 @@ public final class ClientInputHandler {
                     continue;
                 }
 
-                if (DiveAction.INSTANCE.canDive(player)
-                        && DiveAction.INSTANCE.tryStartClient(player)) {
+                if (DiveAction.INSTANCE.tryStartClient(player)) {
                     NetworkHandler.sendDive();
                     continue;
                 }
@@ -152,10 +158,16 @@ public final class ClientInputHandler {
 
             PeekAction.Dir target = resolvePeekTarget(left, right);
 
-            if (target != PeekAction.INSTANCE.dir(player)
+            if (target != rejectedPeek || target == PeekAction.Dir.NONE) retryTicks = 0;
+            if (retryTicks > 0) --retryTicks;
+            if (retryTicks == 0 && target != PeekAction.INSTANCE.dir(player)
                     && PeekAction.INSTANCE.trySet(player, target)) {
                 NetworkHandler.sendPeekSet(target);
             }
+        } else {
+            retryTicks = 0;
+            peekLeftPrev = peekRightPrev = false;
+            peekLastPressed = PeekAction.Dir.NONE;
         }
 
         // ---- 跳跃键（滑铲跳）----

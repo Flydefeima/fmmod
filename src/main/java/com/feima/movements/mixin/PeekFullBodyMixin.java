@@ -7,8 +7,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.PlayerModel;
-import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.util.Mth;
@@ -20,16 +18,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.HashSet;
-import java.util.Set;
-
 @Mixin(value = LivingEntityRenderer.class, priority = 1800)
 public abstract class PeekFullBodyMixin {
 
     @Unique private static final float FOOT_PIVOT_Y = 1.5F;
-
-    @Unique private static final ThreadLocal<Boolean> fmm$peekPushed =
-            ThreadLocal.withInitial(() -> Boolean.FALSE);
 
     @Inject(
             method = "render(Lnet/minecraft/world/entity/LivingEntity;FF" +
@@ -51,25 +43,26 @@ public abstract class PeekFullBodyMixin {
             int packedLight,
             CallbackInfo ci
     ) {
-        PeekRenderState.CURRENT.remove();
-
-        if (!fmm$shouldApply(entity, partialTicks)) {
-            fmm$peekPushed.set(Boolean.FALSE);
-            return;
-        }
-
-        Player player = (Player) entity;
+        if (!(entity instanceof Player player)) return;
         double offset = PeekAction.INSTANCE.smoothOffset(player, partialTicks);
+        if (Math.abs(offset) <= 1.0E-4) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == player && mc.options.getCameraType().isFirstPerson()) return;
         double max = MoveConfig.INSTANCE.peekDistance.get();
+        if (max <= 0) return;
+
         double ratio = offset / max;
 
+        // 上半身仍使用角度配置
         float angle = (float) (ratio * MoveConfig.INSTANCE.peekAngleThirdPerson.get());
         float rad = -angle * Mth.DEG_TO_RAD;
         float lateral = (float) -offset;
 
-        poseStack.pushPose();
-        fmm$peekPushed.set(Boolean.TRUE);
+        // 下半身只使用展开进度和方向，不读取角度配置
+        float progress = (float) Math.min(1.0D, Math.abs(ratio));
+        boolean mirror = ratio > 0; // 向右探头
 
+        // 此处已在原版模型矩阵内；由原版在名牌和 Post 事件之前恢复。
         poseStack.translate(lateral, 0.0F, 0.0F);
 
         if (MoveConfig.INSTANCE.peekSplitBody.get()) {
@@ -77,36 +70,10 @@ public abstract class PeekFullBodyMixin {
                     (LivingEntityRenderer<?, ?>) (Object) this;
 
             if (renderer.getModel() instanceof HumanoidModel<?> humanoid) {
-                Set<ModelPart> upperRoots = new HashSet<>();
-                upperRoots.add(humanoid.head);
-                upperRoots.add(humanoid.hat);
-                upperRoots.add(humanoid.body);
-                upperRoots.add(humanoid.leftArm);
-                upperRoots.add(humanoid.rightArm);
-
-                ModelPart leftPants = null;
-                ModelPart rightPants = null;
-
-                if (humanoid instanceof PlayerModel<?> playerModel) {
-                    upperRoots.add(playerModel.jacket);
-                    upperRoots.add(playerModel.leftSleeve);
-                    upperRoots.add(playerModel.rightSleeve);
-                    leftPants = playerModel.leftPants;
-                    rightPants = playerModel.rightPants;
-                }
-
                 float waistPivotY = (float) PeekAction.INSTANCE.waistHeight(player);
-
-                PeekRenderState.CURRENT.set(new PeekRenderState.State(
-                        upperRoots,
-                        humanoid.leftLeg,
-                        humanoid.rightLeg,
-                        leftPants,
-                        rightPants,
-                        rad,
-                        rad < 0.0F,
-                        waistPivotY
-                ));
+                PeekRenderState.CURRENT.set(
+                        new PeekRenderState.State(humanoid, rad, waistPivotY, progress, mirror)
+                );
             }
         } else {
             poseStack.translate(0.0F, FOOT_PIVOT_Y, 0.0F);
@@ -119,7 +86,7 @@ public abstract class PeekFullBodyMixin {
             method = "render(Lnet/minecraft/world/entity/LivingEntity;FF" +
                      "Lcom/mojang/blaze3d/vertex/PoseStack;" +
                      "Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
-            at = @At("RETURN")
+            at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;popPose()V")
     )
     private void fmm$popPeekTransform(
             LivingEntity entity,
@@ -130,18 +97,8 @@ public abstract class PeekFullBodyMixin {
             int packedLight,
             CallbackInfo ci
     ) {
-        if (!Boolean.TRUE.equals(fmm$peekPushed.get())) return;
-        fmm$peekPushed.set(Boolean.FALSE);
-        PeekRenderState.CURRENT.remove();
-        poseStack.popPose();
-    }
-
-    @Unique
-    private static boolean fmm$shouldApply(LivingEntity entity, float partialTicks) {
-        if (!(entity instanceof Player player)) return false;
-        if (!PeekAction.INSTANCE.isPeekActive(player)) return false;
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == player && mc.options.getCameraType().isFirstPerson()) return false;
-        return Math.abs(PeekAction.INSTANCE.smoothOffset(player, partialTicks)) > 1.0E-4;
+        if (entity instanceof Player && PeekRenderState.CURRENT.get() != null) {
+            PeekRenderState.CURRENT.set(null);
+        }
     }
 }

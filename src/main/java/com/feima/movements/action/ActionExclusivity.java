@@ -61,9 +61,7 @@ public final class ActionExclusivity {
     /**
      * 停止除 {@code self} 外的所有动作。
      *
-     * <p>{@code stop} 对双端 Map 都执行 remove，由调用方自行保证只在
-     * 合适的端（服务端权威切换 / 客户端远端同步 / 客户端本地预测被拒）
-     * 调用。
+     * <p>各动作按玩家所在的逻辑侧停止，不影响同 UUID 的另一侧。
      */
     public static void stopOthers(Player p, Action self) {
         for (Action a : ALL) {

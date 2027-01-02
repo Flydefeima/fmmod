@@ -1,5 +1,7 @@
 package com.feima.movements.client;
 
+import com.feima.movements.config.MoveConfig;
+import com.feima.movements.mixin.PlayerSprintParticleInvoker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -14,6 +16,14 @@ import net.minecraft.world.entity.player.Player;
 public final class SlideClientHelper {
 
     private SlideClientHelper() {}
+
+    /** 本地和远端共用客户端粒子路径，服务端无需额外查询脚下方块。 */
+    public static void spawnParticle(Player player) {
+        if (player.onGround() && MoveConfig.INSTANCE.slideParticle.get()
+                && player instanceof PlayerSprintParticleInvoker invoker) {
+            invoker.fmm$spawnSprintParticle();
+        }
+    }
 
     /** 玩家是否按下了前进键（本地玩家）。 */
     public static boolean hasForwardInput() {

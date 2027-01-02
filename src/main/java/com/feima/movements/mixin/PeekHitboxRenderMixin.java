@@ -1,6 +1,7 @@
 package com.feima.movements.mixin;
 
 import com.feima.movements.action.PeekAction;
+import com.feima.movements.action.PeekGeometry;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -103,7 +104,8 @@ public abstract class PeekHitboxRenderMixin {
             float partialTicks
     ) {
         // ---- 下半身：竖直轴对齐盒 ----
-        AABB lower = PeekAction.INSTANCE.lowerBoxRender(player, partialTicks);
+        AABB base = PeekAction.INSTANCE.baseBoxRender(player, partialTicks);
+        AABB lower = PeekGeometry.lowerBox(player, base);
         double lx0 = lower.minX - entity.getX();
         double ly0 = lower.minY - entity.getY();
         double lz0 = lower.minZ - entity.getZ();
@@ -116,14 +118,13 @@ public abstract class PeekHitboxRenderMixin {
                 1.0F, 1.0F, 1.0F, 1.0F);
 
         // ---- 上半身：绕腰部枢轴倾斜 ----
-        AABB base = PeekAction.INSTANCE.baseBoxRender(player, partialTicks);
-        double waistY = Math.min(base.maxY, base.minY + PeekAction.INSTANCE.waistHeight(player));
+        double waistY = lower.maxY;
         double halfW = (base.maxX - base.minX) * 0.5;
         double upperH = Math.max(0.0D, base.maxY - waistY);
 
         if (upperH <= 1.0E-4D) return;
 
-        Vec3 waistPivot = PeekAction.INSTANCE.waistPivotRender(player, partialTicks);
+        Vec3 waistPivot = PeekGeometry.waistPivot(lower);
 
         double pivotRelX = waistPivot.x - entity.getX();
         double pivotRelY = waistPivot.y - entity.getY();

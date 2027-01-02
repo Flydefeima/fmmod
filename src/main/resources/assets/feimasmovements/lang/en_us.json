@@ -28,6 +28,9 @@
 
   "feimasmovements.configuration.stamina.dive.costOnStart": "Dive Start Cost",
   "feimasmovements.configuration.stamina.dive.costPerTick": "Dive Cost Per Tick",
+  "feimasmovements.configuration.prone.dive.airDecay": "Air decay (per second)",
+
+  "feimasmovements.configuration.prone.dive.maxFallSpeed": "Air dive max fall speed",
   "feimasmovements.configuration.stamina.peek.costPerTick": "Peek Cost Per Tick",
 
   "feimasmovements.configuration.slide.holdEnabled": "Hold to Slide",
@@ -100,6 +103,8 @@
 
   "feimasmovements.configuration.stamina.dive.costOnStart.desc": "One-time cost on dive start.",
   "feimasmovements.configuration.stamina.dive.costPerTick.desc": "Cost per tick while diving.",
+  "feimasmovements.configuration.prone.dive.airDecay.desc": "Fraction of horizontal speed lost per second while airborne.",
+  "feimasmovements.configuration.prone.dive.maxFallSpeed.desc": "Maximum downward speed during an air dive (blocks/tick).",
   "feimasmovements.configuration.stamina.peek.costPerTick.desc": "Cost per tick while peeking.",
 
   "feimasmovements.configuration.slide.holdEnabled.desc": "Hold key while sprinting to slide; release to stop.",
