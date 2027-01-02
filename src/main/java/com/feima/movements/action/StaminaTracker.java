@@ -216,10 +216,8 @@ public final class StaminaTracker {
         return get(player) >= MoveConfig.INSTANCE.staminaSlideCostOnStart.get();
     }
 
-    public void forget(UUID id) {
-        serverData.remove(id);
-        clientData.remove(id);
-    }
+    public void forgetServer(UUID id) { serverData.remove(id); }
+    public void forgetClient(UUID id) { clientData.remove(id); }
 
     private static final class Entry {
         double value;

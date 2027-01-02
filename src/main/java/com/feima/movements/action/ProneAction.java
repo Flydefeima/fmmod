@@ -48,7 +48,10 @@ public final class ProneAction {
 
     // ---------------- 服务端 ----------------
     public boolean tryStart(Player player) {
-        if (player.level().isClientSide) return false;
+        return !player.level().isClientSide && start(player);
+    }
+
+    private boolean start(Player player) {
         if (isProne(player)) return false;
         if (!canStart(player)) return false;
         data(player).add(player.getUUID());
@@ -80,17 +83,11 @@ public final class ProneAction {
 
     // ---------------- 客户端预测 ----------------
     public boolean tryStartClient(Player player) {
-        if (!player.level().isClientSide) return false;
-        if (isProne(player)) return false;
-        if (!canStart(player)) return false;
-        data(player).add(player.getUUID());
-        player.refreshDimensions();
-        return true;
+        return player.level().isClientSide && start(player);
     }
 
     public void stopClient(Player player) {
-        if (!data(player).remove(player.getUUID())) return;
-        player.refreshDimensions();
+        stop(player);
     }
 
     // ---------------- 运行期 ----------------
@@ -122,10 +119,13 @@ public final class ProneAction {
         }
     }
 
-    public void forget(UUID id) {
+    public void forgetServer(UUID id) {
         serverProne.remove(id);
-        clientProne.remove(id);
         serverHoldIntent.remove(id);
+    }
+
+    public void forgetClient(UUID id) {
+        clientProne.remove(id);
         clientHoldIntent.remove(id);
     }
 

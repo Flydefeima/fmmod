@@ -62,6 +62,16 @@ public class FeimaProneClothConfig {
                 .setSaveConsumer(MoveConfig.INSTANCE.diveFriction::set)
                 .build());
 
+        // ---- 新增：空中飞扑衰减率 ----
+        diveEntries.add(entryBuilder.startDoubleField(
+                        label("prone.dive.airDecay"),
+                        MoveConfig.INSTANCE.diveAirDecay.get())
+                .setMin(0.0).setMax(1.0)
+                .setDefaultValue(0.33)
+                .setTooltip(desc("prone.dive.airDecay"))
+                .setSaveConsumer(MoveConfig.INSTANCE.diveAirDecay::set)
+                .build());
+
         diveEntries.add(entryBuilder.startDoubleField(
                         label("prone.dive.endSpeed"),
                         MoveConfig.INSTANCE.diveEndSpeed.get())
@@ -78,6 +88,16 @@ public class FeimaProneClothConfig {
                 .setDefaultValue(0.32)
                 .setTooltip(desc("prone.dive.upBoost"))
                 .setSaveConsumer(MoveConfig.INSTANCE.diveUpBoost::set)
+                .build());
+
+        // ---- 新增：空中飞扑最大下落速度 ----
+        diveEntries.add(entryBuilder.startDoubleField(
+                        label("prone.dive.maxFallSpeed"),
+                        MoveConfig.INSTANCE.diveMaxFallSpeed.get())
+                .setMin(0.0).setMax(5.0)
+                .setDefaultValue(1.0)
+                .setTooltip(desc("prone.dive.maxFallSpeed"))
+                .setSaveConsumer(MoveConfig.INSTANCE.diveMaxFallSpeed::set)
                 .build());
 
         diveEntries.add(entryBuilder.startBooleanToggle(

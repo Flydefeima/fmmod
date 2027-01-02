@@ -28,6 +28,8 @@
 
   "feimasmovements.configuration.stamina.dive.costOnStart": "飞扑启动消耗",
   "feimasmovements.configuration.stamina.dive.costPerTick": "飞扑每 tick 消耗",
+  "feimasmovements.configuration.prone.dive.airDecay": "空中衰减率（每秒）",
+  "feimasmovements.configuration.prone.dive.maxFallSpeed": "空中飞扑最大下落速度",
   "feimasmovements.configuration.stamina.peek.costPerTick": "探头每 tick 消耗",
 
   "feimasmovements.configuration.slide.holdEnabled": "长按滑铲",
@@ -100,6 +102,8 @@
 
   "feimasmovements.configuration.stamina.dive.costOnStart.desc": "启动飞扑时一次性消耗。",
   "feimasmovements.configuration.stamina.dive.costPerTick.desc": "飞扑期间每 tick 消耗。",
+  "feimasmovements.configuration.prone.dive.airDecay.desc": "空中飞扑每秒损失的水平速度比例。",
+  "feimasmovements.configuration.prone.dive.maxFallSpeed.desc": "空中飞扑时允许的最大下落速度（方块/tick）。",
   "feimasmovements.configuration.stamina.peek.costPerTick.desc": "探头期间每 tick 消耗。",
 
   "feimasmovements.configuration.slide.holdEnabled.desc": "疾跑时按住滑铲，松开停止。",

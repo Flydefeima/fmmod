@@ -15,26 +15,23 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.UUID;
-
 /**
  * 趴下 / 飞扑时覆盖双臂姿态。
  *
+ * <p><b>飞扑手臂摆动的区分</b>：
+ * <ul>
+ *   <li><b>地面飞扑</b>（{@code DiveAction.isGroundDiving}）：手臂角度
+ *       180° + 正弦摆动。</li>
+ *   <li><b>空中飞扑</b>（{@code DiveAction.isAirDiving}）：手臂角度
+ *       180° 固定姿势，<b>摆动量为 0</b>——空中飞扑通常持续数秒，
+ *       持续摆动会显得诡异。</li>
+ * </ul>
+ *
  * <p>本 Mixin 保持在 {@code setupAnim} TAIL，让 TaCZ / PlayerAnimator
- * 在它之后写入的动画有更高优先级——趴下时优先使用 TaCZ 的 lie 动画，
- * 无 TaCZ 时回落到本 Mixin 的前伸姿态。滑铲不同，见
- * {@link SlidePartPoseMixin}（它注入在 LivingEntityRenderer.render 里，
- * 直接覆盖 ModelPart，保证滑铲姿态生效）。
+ * 在它之后写入的动画有更高优先级。
  *
  * <p><b>priority = 1500</b>：与 {@link SlidePartPoseMixin} 一致，
- * 高于 PlayerAnimator 默认的 1000。虽然本类只改旋转（旋转是绝对赋值，
- * 不读 {@code part.x/y/z} 当前值，因此没有滑铲那种位置基准污染问题），
- * 提高 priority 是纯防御：若某版 PlayerAnimator 把写回逻辑挪到
- * {@code setupAnim} 之后的其他钩子里，我们仍然保持后执行。
- *
- * <p>注意本类只改 {@code xRot/yRot/zRot}，<b>不改位置</b>，所以
- * 「四肢位移错位」问题与本类无关；那些问题是
- * {@link SlidePartPoseMixin} 独有的（它改位置）。
+ * 高于 PlayerAnimator 默认的 1000。
  */
 @Mixin(value = HumanoidModel.class, priority = 1500)
 public abstract class ProneArmPoseMixin {
@@ -45,7 +42,6 @@ public abstract class ProneArmPoseMixin {
     private static final float DIVE_ANGLE_DEG       = 180.0F;
     private static final float DIVE_SWAY_DEG        = 30.0F;
     private static final float ARM_SPREAD_DEG       = 12.0F;
-    private static final float ARM_TRANSITION_TICKS = 8.0F;
     private static final float DIVE_SWAY_FREQ       = 0.35F;
     private static final float WALK_PHASE_SCALE     = 0.6662F;
 
@@ -67,31 +63,20 @@ public abstract class ProneArmPoseMixin {
     ) {
         if (!(entity instanceof Player player)) return;
 
-        final boolean diveEnabled = MoveConfig.INSTANCE.diveEnabled.get();
-        final boolean diving = diveEnabled && DiveAction.INSTANCE.isDiving(player);
+        final boolean diving = DiveAction.INSTANCE.isDiving(player) && MoveConfig.INSTANCE.diveEnabled.get();
         final boolean prone  = ProneAction.INSTANCE.isProne(player);
+        // 新增：区分地面飞扑 vs 空中飞扑（手臂摆动只在空中飞扑时归零）
+        final boolean airDive = diving && DiveAction.INSTANCE.isAirDiving(player);
 
-        final UUID id = player.getUUID();
-
-        final float alpha = Mth.clamp(1.0F / ARM_TRANSITION_TICKS, 0.02F, 1.0F);
-
-        final float diveW  = ProneArmPoseState.approachDive (id, diving ? 1F : 0F, alpha);
-        final float proneW = ProneArmPoseState.approachProne(id, prone  ? 1F : 0F, alpha);
+        var state = ProneArmPoseState.update(player.getUUID(), diving, prone);
+        if (state == null) return;
+        final float diveW = state.dive();
+        final float proneW = state.prone();
 
         final float totalW = diveW + proneW;
         final float weight = Mth.clamp(totalW, 0.0F, 1.0F);
 
-        if (weight <= 0.001F && !diving && !prone) {
-            ProneArmPoseState.forget(id);
-            return;
-        }
-
-        final float angleDeg;
-        if (totalW > 0.0001F) {
-            angleDeg = (DIVE_ANGLE_DEG * diveW + PRONE_ANGLE_DEG * proneW) / totalW;
-        } else {
-            angleDeg = PRONE_ANGLE_DEG;
-        }
+        final float angleDeg = (DIVE_ANGLE_DEG * diveW + PRONE_ANGLE_DEG * proneW) / totalW;
 
         final float angleRad  = (float) Math.toRadians(angleDeg);
         final float spreadRad = (float) Math.toRadians(ARM_SPREAD_DEG);
@@ -105,8 +90,11 @@ public abstract class ProneArmPoseMixin {
         final float crawlSwingX = Mth.cos(walkPhase) * walkAmount * proneSwayRad;
         final float crawlSwingZ = Mth.sin(walkPhase) * walkAmount * proneSideSwayRad;
 
+        // 空中飞扑时 diveSwingX = 0（手臂保持固定姿势，不摆动）
         final float diveSwayRad = (float) Math.toRadians(DIVE_SWAY_DEG);
-        final float diveSwingX  = Mth.sin(ageInTicks * DIVE_SWAY_FREQ) * diveSwayRad;
+        final float diveSwingX  = airDive
+                ? 0.0F
+                : Mth.sin(ageInTicks * DIVE_SWAY_FREQ) * diveSwayRad;
 
         final float rightXRotSwing =  crawlSwingX * proneW + diveSwingX * diveW;
         final float leftXRotSwing  = -crawlSwingX * proneW + diveSwingX * diveW;

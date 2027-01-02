@@ -2,6 +2,7 @@ package com.feima.movements.network;
 
 import com.feima.movements.action.PeekAction;
 import com.feima.movements.action.StaminaTracker;
+import com.feima.movements.client.ClientInputHandler;
 import com.feima.movements.client.SlideClientHelper;
 import com.feima.movements.config.MoveConfig;
 import net.minecraft.client.Minecraft;
@@ -21,7 +22,7 @@ import java.util.function.Supplier;
  * 时会广播 {@code dir = NONE}；但客户端本地耐力若仍 > 0，下一次 tick
  * 会重新 {@code trySet} 并发请求，被服务端拒绝后再清零，形成
  * 「伸出 → 收回 → 再伸出」的每 tick 抽搐。携带权威耐力后，客户端本地
- * 副本持续跟随服务端，reject 时更是直接归零，不再反复重试。
+ * 副本跟随服务端。拒绝时保留实际方向和余额，连续按住同一键的重试由输入端限频。
  */
 public class PeekStatePacket {
 
@@ -68,9 +69,9 @@ public class PeekStatePacket {
         if (player == null) return;
 
         // 本地玩家的耐力跟随权威值
-        if (SlideClientHelper.isLocalPlayer(player)
-                && MoveConfig.INSTANCE.staminaEnabled.get()) {
-            StaminaTracker.INSTANCE.set(player, msg.stamina);
+        if (SlideClientHelper.isLocalPlayer(player)) {
+            if (msg.rejected) ClientInputHandler.onPeekRejected(PeekAction.INSTANCE.dir(player));
+            if (MoveConfig.INSTANCE.staminaEnabled.get()) StaminaTracker.INSTANCE.set(player, msg.stamina);
         }
 
         PeekAction.INSTANCE.applyRemoteState(player, msg.dir);

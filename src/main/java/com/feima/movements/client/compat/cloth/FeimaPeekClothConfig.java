@@ -51,7 +51,7 @@ public class FeimaPeekClothConfig {
         peek.addEntry(entryBuilder.startDoubleField(
                         label("peek.angleFirstPerson"),
                         MoveConfig.INSTANCE.peekAngleFirstPerson.get())
-                .setMin(0.0).setMax(90.0)
+                .setMin(0.0).setMax(30.0)
                 .setDefaultValue(15.0)
                 .setTooltip(desc("peek.angleFirstPerson"))
                 .setSaveConsumer(MoveConfig.INSTANCE.peekAngleFirstPerson::set)
@@ -60,7 +60,7 @@ public class FeimaPeekClothConfig {
         peek.addEntry(entryBuilder.startDoubleField(
                         label("peek.angleThirdPerson"),
                         MoveConfig.INSTANCE.peekAngleThirdPerson.get())
-                .setMin(0.0).setMax(90.0)
+                .setMin(0.0).setMax(30.0)
                 .setDefaultValue(15.0)
                 .setTooltip(desc("peek.angleThirdPerson"))
                 .setSaveConsumer(MoveConfig.INSTANCE.peekAngleThirdPerson::set)
